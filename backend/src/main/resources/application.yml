@@ -1,0 +1,161 @@
+server:
+  port: ${SERVER_PORT:8080}
+  forward-headers-strategy: framework
+  error:
+    include-message: never
+    include-stacktrace: never
+
+spring:
+  # Load a local .env file when the backend runs outside Docker (working directory = repo root or backend/).
+  # Real environment variables still take precedence over values from .env.
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
+  application:
+    name: group2-exam-platform
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:55432/group2}
+    username: ${DB_USERNAME:group2}
+    password: ${DB_PASSWORD:group2}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:30}
+      minimum-idle: 5
+      connection-timeout: 10000
+      idle-timeout: 300000
+      max-lifetime: 1200000
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${MAIL_SMTP_TLS:false}
+  data:
+    redis:
+      repositories:
+        enabled: false
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+  cache:
+    type: ${CACHE_TYPE:simple}
+    cache-names: leaderboards, publicOverview
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 25MB
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: never
+  health:
+    redis:
+      enabled: false
+    mail:
+      enabled: false
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  api-docs:
+    path: /v3/api-docs
+
+logging:
+  level:
+    root: INFO
+    in.group2.exam: INFO
+    org.springframework.security: WARN
+
+app:
+  frontend-url: ${FRONTEND_URL:http://localhost:3001}
+  backend-url: ${BACKEND_URL:http://localhost:8080}
+  dev-mode: ${APP_DEV_MODE:true}
+  mail-enabled: ${MAIL_ENABLED:false}
+  cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3001,http://localhost:5173}
+  seed:
+    enabled: ${SEED_ENABLED:true}
+    admin-email: ${SEED_ADMIN_EMAIL:admin@group2.in}
+    admin-password: ${SEED_ADMIN_PASSWORD:Admin@12345}
+    student-email: ${SEED_STUDENT_EMAIL:student@group2.in}
+    student-password: ${SEED_STUDENT_PASSWORD:Student@123}
+  jwt:
+    secret: ${JWT_SECRET:dev-only-group2-jwt-secret-change-me-before-production-0123456789}
+    access-token-minutes: ${JWT_ACCESS_MINUTES:15}
+    refresh-token-days: ${JWT_REFRESH_DAYS:7}
+    remember-refresh-token-days: ${JWT_REMEMBER_DAYS:30}
+  cookie:
+    secure: ${COOKIE_SECURE:false}
+    same-site: ${COOKIE_SAME_SITE:Lax}
+  storage:
+    provider: ${STORAGE_PROVIDER:local}
+    local-dir: ${STORAGE_LOCAL_DIR:./data/uploads}
+    s3-bucket: ${S3_BUCKET:}
+    s3-region: ${S3_REGION:${AWS_REGION:ap-south-1}}
+    s3-endpoint: ${S3_ENDPOINT:${AWS_ENDPOINT_URL_S3:}}
+    s3-access-key: ${AWS_ACCESS_KEY_ID:}
+    s3-secret-key: ${AWS_SECRET_ACCESS_KEY:}
+  ai:
+    provider: ${AI_PROVIDER:auto}
+    api-key: ${AI_API_KEY:}
+    base-url: ${AI_BASE_URL:https://api.openai.com/v1}
+    model: ${AI_MODEL:gpt-4o-mini}
+    max-output-tokens: ${AI_MAX_OUTPUT_TOKENS:900}
+    input-cost-per-million: ${AI_INPUT_COST_PER_MILLION:0.15}
+    output-cost-per-million: ${AI_OUTPUT_COST_PER_MILLION:0.60}
+  razorpay:
+    key-id: ${RAZORPAY_KEY_ID:}
+    key-secret: ${RAZORPAY_KEY_SECRET:}
+    webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+  sms:
+    provider: ${SMS_PROVIDER:dev}
+    api-key: ${SMS_API_KEY:}
+    api-url: ${SMS_API_URL:}
+  security:
+    max-failed-logins: 5
+    lockout-minutes: 15
+    login-requests-per-minute: 20
+    ai-requests-per-hour: 40
+    ai-global-daily-limit: 5000
+
+---
+spring:
+  config:
+    activate:
+      on-profile: production
+app:
+  dev-mode: false
+  cookie:
+    secure: true
+  seed:
+    enabled: false
+  cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:https://exam.example.com}
+logging:
+  level:
+    root: WARN
+    in.group2.exam: INFO
