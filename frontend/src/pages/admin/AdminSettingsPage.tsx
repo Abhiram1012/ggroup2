@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { History, RefreshCw, Save, Search, Settings2, ShieldCheck } from 'lucide-react'
+import { History, RefreshCw, Save, Search, Settings2, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { api, getApiError } from '../../lib/api'
 import { useBranding } from '../../lib/branding'
 import { useAuth } from '../../lib/auth'
@@ -37,6 +37,7 @@ export default function AdminSettingsPage() {
   const [edits, setEdits] = useState<Record<string, string>>({})
   const [auditPage, setAuditPage] = useState(0)
   const [entityFilter, setEntityFilter] = useState('')
+  const [logoBusy, setLogoBusy] = useState<'light' | 'dark' | null>(null)
 
   const settingsQuery = useQuery({
     queryKey: ['admin-settings'],
@@ -83,6 +84,51 @@ export default function AdminSettingsPage() {
 
   const auditLogs = auditQuery.data?.content || []
 
+  const refreshBranding = () => {
+    qc.invalidateQueries({ queryKey: ['admin-settings'] })
+    qc.invalidateQueries({ queryKey: ['public-settings'] })
+    branding.refresh()
+  }
+
+  const uploadLogo = async (mode: 'light' | 'dark', file: File | undefined) => {
+    if (!file || logoBusy) return
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      toast.error('Invalid logo file', 'Use a PNG, JPG or WEBP image.')
+      return
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('Logo is too large', 'Use an image of 2 MB or smaller.')
+      return
+    }
+    setLogoBusy(mode)
+    try {
+      const form = new FormData()
+      form.append('file', file)
+      await api.post(`/admin/settings/logo?mode=${mode}`, form)
+      toast.success(`${mode === 'dark' ? 'Dark' : 'Light'} logo updated`, 'The new logo is live on public pages.')
+      refreshBranding()
+    } catch (err) {
+      toast.error('Could not upload logo', getApiError(err).message)
+    } finally {
+      setLogoBusy(null)
+    }
+  }
+
+  const removeLogo = async (mode: 'light' | 'dark') => {
+    if (logoBusy) return
+    const key = mode === 'dark' ? 'brand.logoDarkUrl' : 'brand.logoUrl'
+    setLogoBusy(mode)
+    try {
+      await api.put('/admin/settings', { values: { [key]: '' } })
+      toast.success(`${mode === 'dark' ? 'Dark' : 'Light'} logo removed`, mode === 'dark' ? 'Dark mode uses the light logo or built-in mark.' : 'The built-in mark is shown again.')
+      refreshBranding()
+    } catch (err) {
+      toast.error('Could not remove logo', getApiError(err).message)
+    } finally {
+      setLogoBusy(null)
+    }
+  }
+
   return (
     <div>
       <PageHeader
@@ -120,6 +166,59 @@ export default function AdminSettingsPage() {
                 <ShieldCheck size={18} className="mt-0.5 shrink-0 text-accent" />
                 <p><strong className="font-bold text-ink">Public vs internal.</strong> Settings marked <em>Public</em> are readable by the landing page and sign-in screens. Changes take effect for new requests immediately; the landing page may keep cached values for up to a minute.</p>
               </div>
+
+              <section className="card overflow-hidden">
+                <div className="flex items-center justify-between gap-3 border-b border-line bg-surface-2/40 px-5 py-4">
+                  <div>
+                    <h2 className="font-display text-xl font-semibold">Brand logo</h2>
+                    <p className="mt-1 text-xs text-muted">Upload a logo for light mode and dark mode. PNG, JPG or WEBP up to 2 MB.</p>
+                  </div>
+                </div>
+                <div className="grid gap-5 p-5 sm:grid-cols-2">
+                  {(['light', 'dark'] as const).map((mode) => {
+                    const key = mode === 'dark' ? 'brand.logoDarkUrl' : 'brand.logoUrl'
+                    const current = settings.find((s) => s.key === key)?.value || ''
+                    return (
+                      <div key={mode} className="rounded-2xl border border-line p-4">
+                        <div className="mb-3 flex items-center justify-between gap-2">
+                          <p className="text-sm font-bold">{mode === 'dark' ? 'Dark mode logo' : 'Light mode logo'}</p>
+                          <Badge tone="neutral">{mode === 'dark' ? 'Dark background' : 'Light background'}</Badge>
+                        </div>
+                        <div className={cn('flex h-28 items-center justify-center overflow-hidden rounded-xl border border-line px-4', mode === 'dark' ? 'bg-[#0d1514]' : 'bg-[#f5f8ff]')}>
+                          {current ? (
+                            <img src={current} alt={`${mode} mode logo`} className="max-h-20 max-w-full object-contain" />
+                          ) : (
+                            <span className={cn('text-xs font-semibold', mode === 'dark' ? 'text-[#98a49f]' : 'text-[#64748b]')}>
+                              {mode === 'dark' ? 'Uses the light logo or built-in mark' : 'Built-in mark'}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-2 truncate font-mono text-[0.68rem] text-muted" title={current || key}>{current || key}</p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <label className={cn('btn btn-secondary btn-sm cursor-pointer', logoBusy && 'pointer-events-none opacity-60')}>
+                            <Upload size={14} /> {logoBusy === mode ? 'Uploading…' : 'Upload logo'}
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0]
+                                e.target.value = ''
+                                void uploadLogo(mode, file)
+                              }}
+                            />
+                          </label>
+                          {current && (
+                            <Button variant="ghost" size="sm" disabled={logoBusy !== null} onClick={() => void removeLogo(mode)}>
+                              <Trash2 size={14} /> Remove
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </section>
 
               {dirtyCount > 0 && (
                 <div className="sticky top-[4.8rem] z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/40 bg-primary-soft px-4 py-3 text-sm shadow-sm">

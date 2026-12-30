@@ -9,7 +9,8 @@ export const DEFAULT_SETTINGS: SettingsMap = {
   'brand.heroTitle': 'Prepare with purpose. Rise with every attempt.',
   'brand.heroSubtitle':
     'Full-length APPSC Group 2 practice, clear score breakdowns and explanations in English and Telugu.',
-  'brand.logoUrl': '/group2-logo.jpg',
+  'brand.logoUrl': '',
+  'brand.logoDarkUrl': '',
   'brand.faviconUrl': '/favicon.svg',
   'brand.supportEmail': 'support@group2.in',
   'brand.supportPhone': '+91 90000 00000',

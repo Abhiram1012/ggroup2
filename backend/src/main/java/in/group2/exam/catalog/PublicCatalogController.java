@@ -4,19 +4,25 @@ import in.group2.exam.common.ApiException;
 import in.group2.exam.common.RateLimitService;
 import in.group2.exam.admin.ContactMessage;
 import in.group2.exam.admin.ContactMessageRepository;
+import in.group2.exam.admin.StorageService;
+import in.group2.exam.admin.UploadedFile;
+import in.group2.exam.admin.UploadedFileRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static in.group2.exam.catalog.CatalogDtos.*;
 
@@ -28,6 +34,8 @@ public class PublicCatalogController {
     private final CourseRepository courseRepository;
     private final ContactMessageRepository contactMessageRepository;
     private final RateLimitService rateLimitService;
+    private final UploadedFileRepository uploadedFileRepository;
+    private final StorageService storageService;
 
     public record ContactRequest(
             @NotBlank @Size(max = 120) String name,
@@ -59,6 +67,20 @@ public class PublicCatalogController {
     @GetMapping("/courses")
     public List<CourseCard> courses() {
         return catalogService.overview().courses();
+    }
+
+    @GetMapping("/branding/logo/{id}")
+    public ResponseEntity<byte[]> brandLogo(@PathVariable UUID id) {
+        UploadedFile file = uploadedFileRepository.findById(id)
+                .filter(f -> "BRANDING".equalsIgnoreCase(f.getPurpose()))
+                .orElseThrow(() -> ApiException.notFound("FILE_NOT_FOUND", "Logo not found."));
+        byte[] bytes = storageService.load(file);
+        String type = file.getContentType() == null ? MediaType.IMAGE_PNG_VALUE : file.getContentType();
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePublic())
+                .header("X-Content-Type-Options", "nosniff")
+                .contentType(MediaType.parseMediaType(type))
+                .body(bytes);
     }
 
     @GetMapping("/courses/{slug}")

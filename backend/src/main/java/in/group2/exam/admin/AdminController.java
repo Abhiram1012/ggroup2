@@ -525,6 +525,15 @@ public class AdminController {
         return adminService.updateSettings(actor, request.values());
     }
 
+    @PostMapping(value = "/settings/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('SETTINGS_MANAGE')")
+    public Map<String, Object> uploadLogo(@AuthenticationPrincipal UserPrincipal actor,
+                                          @RequestPart("file") MultipartFile file,
+                                          @RequestParam(defaultValue = "light") String mode) throws java.io.IOException {
+        if (file == null || file.isEmpty()) throw in.group2.exam.common.ApiException.badRequest("EMPTY_FILE", "Choose a logo image to upload.");
+        return adminService.uploadBrandLogo(actor, mode, file.getOriginalFilename(), file.getContentType(), file.getBytes());
+    }
+
     // ---------- audit ----------
 
     @GetMapping("/audit-logs")

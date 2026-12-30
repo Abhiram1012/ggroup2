@@ -74,8 +74,6 @@ export function PublicNav() {
 
   const links = [
     { label: t('Courses', 'కోర్సులు'), to: '/#courses' },
-    { label: t('Exams', 'పరీక్షలు'), to: '/#exams' },
-    { label: t('How it works', 'ఇది ఎలా పనిచేస్తుంది'), to: '/#how' },
     { label: t('FAQ', 'ప్రశ్నలు'), to: '/#faq' },
     { label: t('Disclaimer', 'డిస్క్లెయిమర్'), to: '/disclaimer' },
   ]
@@ -217,8 +215,6 @@ export function PublicFooter() {
           <h4 className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-ink">{t('Explore', 'అన్వేషించండి')}</h4>
           <ul className="space-y-2 text-sm text-muted">
             <li><Link className="hover:text-ink" to="/#courses">{t('Courses', 'కోర్సులు')}</Link></li>
-            <li><Link className="hover:text-ink" to="/#exams">{t('Exams', 'పరీక్షలు')}</Link></li>
-            <li><Link className="hover:text-ink" to="/#how">{t('How it works', 'ఇది ఎలా పనిచేస్తుంది')}</Link></li>
             <li><Link className="hover:text-ink" to="/#faq">{t('FAQ', 'ప్రశ్నలు')}</Link></li>
             <li><Link className="hover:text-ink" to="/disclaimer">{t('Disclaimer', 'డిస్క్లెయిమర్')}</Link></li>
           </ul>

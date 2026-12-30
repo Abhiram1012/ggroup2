@@ -60,6 +60,7 @@ public class AdminService {
     private final NotificationService notificationService;
     private final CatalogService catalogService;
     private final AuditService auditService;
+    private final StorageService storageService;
     private final AppProperties properties;
     private final JdbcTemplate jdbc;
 
@@ -444,6 +445,36 @@ public class AdminService {
         }
         if (!changed.isEmpty()) auditService.log(actor.getId(), actor.getEmail(), "UPDATE_SETTINGS", "PLATFORM_SETTING", null, details("changedKeys", changed));
         return listSettings();
+    }
+
+    @Transactional
+    public Map<String, Object> uploadBrandLogo(UserPrincipal actor, String mode, String originalName, String contentType, byte[] bytes) {
+        String normalizedMode = mode == null ? "light" : mode.trim().toLowerCase();
+        if (!List.of("light", "dark").contains(normalizedMode)) {
+            throw ApiException.badRequest("INVALID_LOGO_MODE", "Logo mode must be light or dark.");
+        }
+        if (bytes == null || bytes.length == 0) throw ApiException.badRequest("EMPTY_FILE", "Choose a logo image to upload.");
+        if (bytes.length > 2 * 1024 * 1024) throw ApiException.badRequest("LOGO_TOO_LARGE", "Logo image must be 2 MB or smaller.");
+        String type = contentType == null ? "" : contentType.trim().toLowerCase();
+        if (!List.of("image/png", "image/jpeg", "image/webp").contains(type)) {
+            throw ApiException.badRequest("INVALID_LOGO_TYPE", "Upload a PNG, JPG or WEBP image.");
+        }
+        String key = "dark".equals(normalizedMode) ? "brand.logoDarkUrl" : "brand.logoUrl";
+        PlatformSetting setting = settingRepository.findById(key)
+                .orElseThrow(() -> ApiException.badRequest("UNKNOWN_SETTING", "Unknown setting: " + key));
+        String safeName = originalName == null || originalName.isBlank() ? "logo" : originalName;
+        UploadedFile stored = storageService.store(actor.getId(), "BRANDING", safeName, type, bytes);
+        String url = "/api/public/branding/logo/" + stored.getId();
+        setting.setValue(url);
+        setting.setUpdatedBy(actor.getId());
+        setting.setUpdatedAt(Instant.now());
+        settingRepository.save(setting);
+        auditService.log(actor.getId(), actor.getEmail(), "UPLOAD_LOGO", "PLATFORM_SETTING", key,
+                details("mode", normalizedMode, "url", url, "sizeBytes", bytes.length));
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("key", key);
+        result.put("url", url);
+        return result;
     }
 
     // ---------- support and contact ----------

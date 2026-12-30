@@ -25,11 +25,11 @@ import { Logo } from '../../components/Logo'
 import { ThemeToggle } from '../../components/PublicChrome'
 import { Alert, Button, Field, Input, Select } from '../../components/ui'
 
-function AuthLayout({ title, subtitle, children, footer, wide }: { title: string; subtitle?: string; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+function AuthLayout({ title, subtitle, children, footer, wide, compact = false }: { title: string; subtitle?: string; children: ReactNode; footer?: ReactNode; wide?: boolean; compact?: boolean }) {
   return (
-    <div className="grid min-h-screen lg:grid-cols-[1.02fr_1fr]">
+    <div className={`grid min-h-screen lg:grid-cols-[1.02fr_1fr] ${compact ? 'lg:h-screen lg:overflow-hidden' : ''}`}>
       {/* Brand panel */}
-      <aside className="grain relative hidden overflow-hidden bg-[#153d94] p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
+      <aside className={`grain relative hidden overflow-hidden bg-[#153d94] text-white lg:flex lg:flex-col lg:justify-between ${compact ? 'p-8 xl:p-10' : 'p-10 xl:p-14'}`}>
         <div className="absolute -right-24 -top-28 h-96 w-96 rounded-full bg-[#48d2a2]/30 blur-3xl" />
         <div className="absolute -bottom-28 -left-20 h-96 w-96 rounded-full bg-[#6f98ff]/30 blur-3xl" />
         <div className="relative flex items-center justify-between">
@@ -41,16 +41,16 @@ function AuthLayout({ title, subtitle, children, footer, wide }: { title: string
           </Link>
         </div>
 
-        <div className="relative my-12 max-w-lg">
+        <div className={`relative max-w-lg ${compact ? 'my-6' : 'my-12'}`}>
           <p className="eyebrow text-[#9af0d0]">Your APPSC study desk</p>
-          <h2 className="display-title mt-4 text-4xl leading-[1.08] text-white xl:text-[3.1rem]">
+          <h2 className={`display-title mt-4 leading-[1.08] text-white ${compact ? 'text-3xl xl:text-4xl' : 'text-4xl xl:text-[3.1rem]'}`}>
             Practise the exam. Understand your score. Improve your next attempt.
           </h2>
-          <p className="mt-5 max-w-md text-sm leading-relaxed text-blue-100 xl:text-base">
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-blue-100 xl:text-base">
             Practice with timed mocks, understand every answer, and see exactly which topics need another revision.
           </p>
 
-          <div className="mt-9 space-y-3">
+          <div className={`space-y-3 ${compact ? 'mt-5 hidden xl:block' : 'mt-9'}`}>
             {[
               { icon: Timer, title: 'Timed mock tests', body: 'Autosave, question palette and negative marking — exam-day habits from day one.' },
               { icon: BarChart3, title: 'Subject & topic analytics', body: 'Accuracy, pace and time spent on correct vs. incorrect answers.' },
@@ -74,22 +74,22 @@ function AuthLayout({ title, subtitle, children, footer, wide }: { title: string
       </aside>
 
       {/* Form panel */}
-      <main className="flex min-h-screen flex-col">
-        <div className="flex items-center justify-between px-5 py-4 lg:px-10">
+      <main className="flex min-h-screen flex-col lg:min-h-0">
+        <div className={`flex items-center justify-between px-5 lg:px-10 ${compact ? 'py-3' : 'py-4'}`}>
           <Link to="/" className="lg:hidden" aria-label="group2.in home"><Logo markSize={32} /></Link>
           <div className="hidden lg:block" />
           <ThemeToggle />
         </div>
-        <div className={`flex flex-1 items-center justify-center px-5 pb-12 lg:px-10 ${wide ? 'pt-2' : 'pt-4'}`}>
-          <div className={`w-full ${wide ? 'max-w-xl' : 'max-w-[26.5rem]'}`}>
-            <p className="eyebrow mb-2">group2.in account</p>
-            <h1 className="display-title text-3xl sm:text-[2.35rem]">{title}</h1>
-            {subtitle && <p className="mt-2.5 text-sm leading-relaxed text-muted">{subtitle}</p>}
-            <div className="mt-7">{children}</div>
-            {footer && <div className="mt-6 text-center text-sm text-muted">{footer}</div>}
+        <div className={`flex flex-1 items-center justify-center px-5 lg:px-10 ${compact ? 'py-3' : `pb-12 ${wide ? 'pt-2' : 'pt-4'}`}`}>
+          <div className={`w-full ${wide ? 'max-w-xl' : 'max-w-[25rem]'}`}>
+            <p className={`eyebrow ${compact ? 'mb-1' : 'mb-2'}`}>group2.in account</p>
+            <h1 className={`display-title ${compact ? 'text-[1.85rem] sm:text-[2.1rem]' : 'text-3xl sm:text-[2.35rem]'}`}>{title}</h1>
+            {subtitle && <p className={`text-sm leading-relaxed text-muted ${compact ? 'mt-1.5' : 'mt-2.5'}`}>{subtitle}</p>}
+            <div className={compact ? 'mt-4' : 'mt-7'}>{children}</div>
+            {footer && <div className={`text-center text-sm text-muted ${compact ? 'mt-4' : 'mt-6'}`}>{footer}</div>}
           </div>
         </div>
-        <div className="px-5 pb-6 text-center text-xs text-muted lg:px-10">
+        <div className={`text-center text-xs text-muted lg:px-10 ${compact ? 'px-5 pb-3' : 'px-5 pb-6'}`}>
           <Link to="/" className="hover:text-ink">← Back to home</Link>
           <span className="mx-2">·</span>
           <Link to="/privacy" className="hover:text-ink">Privacy</Link>
@@ -152,8 +152,9 @@ export function LoginPage() {
 
   return (
     <AuthLayout
+      compact
       title="Welcome back"
-      subtitle="Sign in to continue your preparation. Your saved answers, bookmarks and analytics are waiting."
+      subtitle="Sign in to continue your preparation."
       footer={<>New to group2.in? <Link to="/register" state={location.state} className="link">Create a free account</Link></>}
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
@@ -190,24 +191,21 @@ export function LoginPage() {
         </Button>
       </form>
 
-      <div className="mt-6 rounded-2xl border border-dashed border-line-strong bg-surface/50 p-4">
-        <p className="text-xs font-bold uppercase tracking-[0.1em] text-muted">Demo accounts</p>
-        <div className="mt-3 space-y-2">
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-surface-2/70 px-3 py-2">
-            <div className="min-w-0">
-              <p className="text-xs font-bold">Student · Ananya Rao</p>
-              <p className="truncate font-mono text-[0.7rem] text-muted">student@group2.in / Student@123</p>
+      <div className="mt-4 rounded-xl border border-dashed border-line-strong bg-surface/50 px-3 py-2.5">
+        <p className="text-[0.65rem] font-bold uppercase tracking-[0.1em] text-muted">Demo login credentials</p>
+        <div className="mt-2 space-y-1.5">
+          {([
+            { kind: 'student' as const, label: 'Student', creds: 'student@group2.in / Student@123' },
+            { kind: 'admin' as const, label: 'Admin', creds: 'admin@group2.in / Admin@12345' },
+          ]).map((d) => (
+            <div key={d.kind} className="flex items-center justify-between gap-2 rounded-lg bg-surface-2/70 px-2.5 py-1.5">
+              <div className="min-w-0">
+                <span className="text-xs font-bold">{d.label}: </span>
+                <span className="truncate font-mono text-[0.68rem] text-muted">{d.creds}</span>
+              </div>
+              <Button variant="secondary" size="sm" onClick={() => fillDemo(d.kind)}>Use</Button>
             </div>
-            <Button variant="secondary" size="sm" onClick={() => fillDemo('student')}>Use</Button>
-          </div>
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-surface-2/70 px-3 py-2">
-            <div className="min-w-0">
-              <p className="text-xs font-bold">Administrator · Question upload &amp; admin panel</p>
-              <p className="truncate font-mono text-[0.7rem] text-muted">admin@group2.in / Admin@12345</p>
-            </div>
-            <Button variant="secondary" size="sm" onClick={() => fillDemo('admin')}>Use</Button>
-          </div>
-          <p className="text-[0.7rem] leading-relaxed text-muted">Demo accounts exist only in local seeded environments. Change or remove them before a real launch.</p>
+          ))}
         </div>
       </div>
     </AuthLayout>
