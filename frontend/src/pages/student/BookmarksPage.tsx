@@ -5,7 +5,7 @@ import { api, getApiError } from '../../lib/api'
 import { useToast } from '../../components/toast'
 import type { BookmarkView } from '../../lib/types'
 import { formatDate } from '../../lib/utils'
-import { Alert, Badge, Button, DifficultyBadge, EmptyState, MarkdownLite, PageHeader, PageLoader } from '../../components/ui'
+import { Alert, Badge, Button, EmptyState, MarkdownLite, PageHeader, PageLoader } from '../../components/ui'
 
 export default function BookmarksPage() {
   const toast = useToast()
@@ -52,7 +52,6 @@ export default function BookmarksPage() {
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-2/40 px-4 py-3 sm:px-5">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone="primary">{b.subjectName}{b.topicName ? ` · ${b.topicName}` : ''}</Badge>
-                  <DifficultyBadge difficulty={b.difficulty} />
                   <Badge tone="neutral">{b.language === 'te' ? 'తెలుగు' : 'English'}</Badge>
                 </div>
                 <div className="flex items-center gap-2">

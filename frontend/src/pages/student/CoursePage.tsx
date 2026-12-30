@@ -20,6 +20,7 @@ import { api, getApiError } from '../../lib/api'
 import { useToast } from '../../components/toast'
 import type { AttemptState, CourseLearn, TestCard } from '../../lib/types'
 import { accessLabel, formatDate, formatDateTime, inr } from '../../lib/utils'
+import { PriceTag } from '../../components/Price'
 import { Alert, Badge, Button, EmptyState, PageLoader, ProgressBar, Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui'
 import { CheckoutModal } from '../../components/CheckoutModal'
 
@@ -277,8 +278,8 @@ export default function CoursePage() {
                 </div>
                 <div className="mt-4 flex items-end justify-between gap-2">
                   <div>
-                    <p className="text-[0.68rem] font-bold uppercase tracking-[0.1em] text-muted">One-time price</p>
-                    <p className="font-display text-3xl font-semibold leading-tight">{inr(course.price)}</p>
+                    <p className="text-[0.68rem] font-bold uppercase tracking-[0.1em] text-muted">One-time offer price</p>
+                    <PriceTag price={course.price} originalPrice={course.originalPrice} size="lg" />
                   </div>
                   <p className="pb-1 text-right text-xs font-semibold text-muted">{accessLabel(course.accessDays, course.lifetimeAccess)}<br />per course</p>
                 </div>

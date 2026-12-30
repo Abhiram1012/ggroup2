@@ -5,6 +5,7 @@ import { ArrowRight, BookOpen, BookOpenCheck, CheckCircle2, Clock3, Lock, Refres
 import { api, getApiError } from '../../lib/api'
 import type { AvailableCourse, MyCourse } from '../../lib/types'
 import { accessLabel, formatDate, inr } from '../../lib/utils'
+import { PriceTag } from '../../components/Price'
 import { Alert, Badge, Button, EmptyState, PageHeader, PageLoader, ProgressBar, Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui'
 
 export default function CoursesPage() {
@@ -173,7 +174,7 @@ export default function CoursesPage() {
                     </div>
                     <div className="mt-5 flex items-end justify-between gap-3 border-t border-line pt-4">
                       <div>
-                        <p className="font-display text-2xl font-semibold leading-none">{inr(c.price)}</p>
+                        <PriceTag price={c.price} originalPrice={c.originalPrice} size="md" />
                         <p className="mt-1 text-[0.7rem] font-semibold text-muted">{owned && usable ? `Active until ${formatDate(expiresAt)}` : owned ? `Expired ${formatDate(expiresAt)}` : accessLabel(c.accessDays, c.lifetimeAccess)}</p>
                       </div>
                       <Link to={`/app/courses/${c.slug}${c.purchaseEnabled || owned ? '?buy=1' : ''}`} className="btn btn-secondary btn-sm">

@@ -95,7 +95,7 @@ export function difficultyTone(d: string) {
 export function statusTone(status: string) {
   const s = status.toUpperCase()
   if (['PAID', 'APPROVED', 'CORRECT', 'RESOLVED', 'ACTIVE', 'PUBLISHED'].includes(s)) return 'success'
-  if (['PENDING', 'PENDING_REVIEW', 'IN_PROGRESS', 'OPEN', 'DRAFT', 'PREVIEW'].includes(s)) return 'warning'
+  if (['PENDING', 'PENDING_REVIEW', 'IN_PROGRESS', 'OPEN', 'UNDER_REVIEW', 'DRAFT', 'PREVIEW'].includes(s)) return 'warning'
   if (['FAILED', 'REFUNDED', 'REJECTED', 'ARCHIVED', 'INCORRECT', 'CLOSED', 'CANCELLED', 'REVOKED'].includes(s)) return 'danger'
   return 'neutral'
 }

@@ -23,10 +23,12 @@ import {
 import { api } from '../../lib/api'
 import { useBranding } from '../../lib/branding'
 import { useAuth } from '../../lib/auth'
+import { useLanguage } from '../../lib/language'
 import { accessLabel, inr } from '../../lib/utils'
 import type { Overview } from '../../lib/types'
 import { PublicFooter, PublicNav } from '../../components/PublicChrome'
 import { LogoMark } from '../../components/Logo'
+import { PriceTag } from '../../components/Price'
 import { Badge, Button, PageLoader } from '../../components/ui'
 
 const fadeUp = {
@@ -68,34 +70,41 @@ const STEPS = [
 
 const FAQS = [
   {
-    q: 'Is ₹500 for all courses or one course?',
-    a: 'APPSC Group 2 preparation is organised by stage. Course access and its duration are shown before checkout.',
-  },
-  {
     q: 'How long is my access valid?',
-    a: 'The default is six months (180 days) from the day of purchase. Some courses may offer a different duration or lifetime access, and that is always shown on the course card before you pay. Renewing an active course extends access from your current expiry date.',
+    qTe: 'నా యాక్సెస్ ఎంతకాలం చెల్లుతుంది?',
+    a: 'Every APPSC Group 2 course gives you one full year (365 days) of access from the day of purchase. That covers your full Prelims and Mains preparation cycle. Renewing an active course extends access from your current expiry date.',
+    aTe: 'ప్రతి APPSC గ్రూప్ 2 కోర్సు కొనుగోలు రోజు నుండి ఒక పూర్తి సంవత్సరం (365 రోజులు) యాక్సెస్ ఇస్తుంది. ఇది మీ ప్రిలిమ్స్ మరియు మెయిన్స్ సన్నద్ధత పూర్తి చక్రాన్ని కవర్ చేస్తుంది. యాక్టివ్ కోర్సును రిన్యూ చేస్తే ప్రస్తుత గడువు నుండి యాక్సెస్ పొడిగించబడుతుంది.',
   },
   {
     q: 'Are mock tests available in Telugu?',
+    qTe: 'మాక్ టెస్ట్‌లు తెలుగులో లభ్యమవుతాయా?',
     a: 'Yes. Where a question has a Telugu version, you can read it in Telugu and choose the language for its explanation and for AI tutor replies. The interface supports both English and తెలుగు content.',
+    aTe: 'అవును. ప్రశ్నకు తెలుగు అనువాదం ఉన్నచోట మీరు దాన్ని తెలుగులో చదవవచ్చు, వివరణ మరియు AI ట్యూటర్ సమాధానాల భాషను ఎంచుకోవచ్చు. ఇంటర్‌ఫేస్ ఇంగ్లీష్ మరియు తెలుగు రెండింటినీ సపోర్ట్ చేస్తుంది.',
   },
   {
     q: 'Does AI change the official answer key?',
+    qTe: 'AI అధికారిక సమాధాన సూచికను మారుస్తుందా?',
     a: 'Never. Answer keys and scoring are fixed by the exam team. AI explanations are generated separately, labelled as AI-generated, cached, and never allowed to alter your score or the correct answer.',
+    aTe: 'ఎప్పటికీ మార్చదు. సమాధాన సూచికలు మరియు స్కోరింగ్‌ను పరీక్ష బృందం నిర్ణయిస్తుంది. AI వివరణలు వేరుగా తయారవుతాయి, అవి AI-జనరేటెడ్‌గా గుర్తించబడతాయి, క్యాష్ అవుతాయి మరియు మీ స్కోరు లేదా సరైన సమాధానాన్ని ఎప్పుడూ మార్చవు.',
   },
   {
     q: 'What happens if the AI service is unavailable?',
+    qTe: 'AI సేవ అందుబాటులో లేకపోతే ఏమవుతుంది?',
     a: 'The platform falls back gracefully to our curated study-guide explanation so you can keep learning. AI features are rate-limited and tracked, and they are disabled while you are inside a live test.',
+    aTe: 'మీరు నేర్చుకోవడం కొనసాగించడానికి ప్లాట్‌ఫామ్ మా సిద్ధం చేసిన స్టడీ-గైడ్ వివరణకు మారుతుంది. AI ఫీచర్లకు రేట్ పరిమితులు ఉంటాయి మరియు లైవ్ టెస్ట్ సమయంలో అవి నిలిపివేయబడతాయి.',
   },
   {
     q: 'Can I prepare on my phone?',
+    qTe: 'ఫోన్‌లో సన్నద్ధత కొనసాగించవచ్చా?',
     a: 'Yes. The learning workspace, exam engine and review screens are designed to be usable on phones, tablets and desktops. A stable connection is recommended for live tests, and autosave protects your answers.',
+    aTe: 'అవును. లెర్నింగ్ వర్క్‌స్పేస్, పరీక్ష ఇంజిన్ మరియు రివ్యూ స్క్రీన్‌లు ఫోన్లు, టాబ్లెట్లు మరియు డెస్క్‌టాప్‌లలో పనిచేస్తాయి. లైవ్ టెస్ట్‌లకు స్థిరమైన ఇంటర్నెట్ సిఫార్సు చేయబడుతుంది; ఆటోసేవ్ మీ సమాధానాలను రక్షిస్తుంది.',
   },
 ]
 
 export default function LandingPage() {
   const { setting, name } = useBranding()
   const { user } = useAuth()
+  const { t } = useLanguage()
   const overviewQuery = useQuery({
     queryKey: ['public-overview'],
     queryFn: async () => (await api.get<Overview>('/public/overview')).data,
@@ -137,30 +146,30 @@ export default function LandingPage() {
       )}
 
       {/* ---------- Hero ---------- */}
-      <section className="relative">
-        <div className="section-shell grid items-center gap-12 pb-16 pt-10 lg:grid-cols-[1.06fr_0.94fr] lg:gap-10 lg:pb-24 lg:pt-16">
-          <motion.div initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
+      <section className="relative overflow-hidden">
+        <div className="section-shell grid min-w-0 items-center gap-8 pb-12 pt-5 sm:pt-8 lg:grid-cols-[1.06fr_0.94fr] lg:gap-10 lg:pb-20 lg:pt-12">
+          <motion.div className="min-w-0" initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
             <div className="mb-6 inline-flex flex-wrap items-center gap-2">
               <span className="badge badge-primary px-3 py-1.5"><span className="h-1.5 w-1.5 rounded-full bg-primary" /> APPSC Group 2 preparation</span>
               <span className="badge badge-neutral px-3 py-1.5"><Languages size={12} /> English + తెలుగు</span>
             </div>
-            <h1 className="display-title text-balance text-[2.65rem] leading-[1.04] sm:text-6xl lg:text-[4.15rem]">
-              {heroTitle || 'Climb higher. Your Group 2 rank starts with the right practice.'}
+            <h1 className="display-title text-balance text-[2.25rem] leading-[1.06] sm:text-5xl lg:text-[4.15rem]">
+              {t(heroTitle || 'Climb higher. Your Group 2 rank starts with the right practice.', 'సరైన సాధనతో మీ గ్రూప్ 2 ర్యాంక్ ఇక్కడే మొదలవుతుంది.')}
             </h1>
-            <p className="mt-6 max-w-xl text-pretty text-base leading-relaxed text-ink-soft sm:text-lg">
-              {heroSubtitle || 'Full-length APPSC Group 2 practice, clear score breakdowns and explanations in English and Telugu.'}
+            <p className="mt-5 max-w-xl text-pretty text-sm leading-relaxed text-ink-soft sm:mt-6 sm:text-lg">
+              {t(heroSubtitle || 'Full-length APPSC Group 2 practice, clear score breakdowns and explanations in English and Telugu.', 'పూర్తి స్థాయి APPSC గ్రూప్ 2 సాధన, స్పష్టమైన స్కోర్ వివరాలు మరియు ఇంగ్లీష్, తెలుగులో వివరణలు.')}
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               {user ? (
                 <Link to="/app" className="btn btn-primary btn-lg">
-                  Go to your mock tests <ArrowRight size={17} />
+                  {t('Go to your mock tests', 'మీ మాక్ టెస్టులకు వెళ్లండి')} <ArrowRight size={17} />
                 </Link>
               ) : (
                 <Link to="/register" className="btn btn-primary btn-lg">
-                  Start APPSC practice <ArrowRight size={17} />
+                  {t('Start APPSC practice', 'APPSC సాధన ప్రారంభించండి')} <ArrowRight size={17} />
                 </Link>
               )}
-              <a href="#courses" className="btn btn-secondary btn-lg">View APPSC courses</a>
+              <a href="#courses" className="btn btn-secondary btn-lg">{t('View APPSC courses', 'APPSC కోర్సులు చూడండి')}</a>
             </div>
             <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-muted">
               <span className="inline-flex items-center gap-1.5"><CheckCircle2 size={14} className="text-success" /> Free registration</span>
@@ -284,14 +293,21 @@ export default function LandingPage() {
       )}
 
       {/* ---------- Courses ---------- */}
-      <section id="courses" className="scroll-mt-24 py-20">
+      <section id="courses" className="scroll-mt-24 py-14 sm:py-20">
         <div className="section-shell">
-          <motion.div {...fadeUp} className="mx-auto mb-11 max-w-2xl text-center">
-            <p className="eyebrow justify-center">Course catalogue</p>
-            <h2 className="display-title mt-3 text-3xl sm:text-[2.65rem]">APPSC Group 2, organised for practice.</h2>
+          <motion.div {...fadeUp} className="mx-auto mb-8 max-w-2xl text-center sm:mb-11">
+            <p className="eyebrow justify-center">{t('Course catalogue', 'కోర్సు కేటలాగ్')}</p>
+            <h2 className="display-title mt-3 text-3xl sm:text-[2.65rem]">{t('APPSC Group 2, organised for practice.', 'సాధన కోసం సిద్ధమైన APPSC గ్రూప్ 2.')}</h2>
             <p className="mt-4 text-pretty text-ink-soft">
-              Choose the preparation stage you need, then take timed mocks and review your performance in one place.
+              {t('Choose the preparation stage you need, then take timed mocks and review your performance in one place.', 'మీకు కావాల్సిన తయారీ దశను ఎంచుకోండి, సమయబద్ధమైన మాక్‌లు రాయండి, మీ పనితీరును ఒకే చోట సమీక్షించండి.')}
             </p>
+            <div className="mx-auto mt-5 inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-full border border-gold/40 bg-gold-soft px-4 py-2 text-xs font-bold text-gold sm:text-sm">
+              <span>{t('Limited-time offer', 'పరిమిత కాలపు ఆఫర్')}</span>
+              <span>·</span>
+              <span>{t('Single course ₹499 (was ₹999)', 'ఒక కోర్సు ₹499 (మునుపు ₹999)')}</span>
+              <span>·</span>
+              <span>{t('Prelims + Mains ₹799 (was ₹1,799)', 'ప్రిలిమ్స్ + మెయిన్స్ ₹799 (మునుపు ₹1,799)')}</span>
+            </div>
           </motion.div>
 
           {courses.length === 0 ? (
@@ -334,11 +350,16 @@ export default function LandingPage() {
 
                   <div className="mt-6 flex items-end justify-between gap-4 border-t border-line pt-5">
                     <div>
-                      <p className="font-display text-3xl font-semibold leading-none tracking-tight">{inr(course.price)}</p>
+                      <PriceTag price={course.price} originalPrice={course.originalPrice} size="lg" />
+                      {course.originalPrice != null && course.originalPrice > course.price && (
+                        <p className="mt-1.5 inline-flex rounded-md bg-success-soft px-2 py-0.5 text-[0.68rem] font-bold text-success">
+                          {t('Save', 'ఆదా')} {inr(Number(course.originalPrice) - Number(course.price))}
+                        </p>
+                      )}
                       <p className="mt-1.5 text-[0.72rem] font-semibold text-muted">One-time · {accessLabel(course.accessDays, course.lifetimeAccess).toLowerCase()}</p>
                     </div>
                     <Link to={`/courses/${course.slug}`} className="btn btn-secondary btn-sm">
-                      View course <ArrowRight size={14} />
+                      {t('View course', 'కోర్సు చూడండి')} <ArrowRight size={14} />
                     </Link>
                   </div>
                   {!course.purchaseEnabled && (
@@ -389,7 +410,7 @@ export default function LandingPage() {
                         {examCourses.length > 0 ? (
                           examCourses.map((c) => (
                             <Link key={c.id} to={`/courses/${c.slug}`} className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-soft transition-colors hover:border-primary hover:text-primary">
-                              {c.level} · {inr(c.price)}
+                              {c.level} · <PriceTag price={c.price} originalPrice={c.originalPrice} size="sm" className="inline-flex align-baseline" />
                             </Link>
                           ))
                         ) : (
@@ -504,7 +525,7 @@ export default function LandingPage() {
 
           <div className="mt-10 grid gap-4 sm:grid-cols-3">
             {[
-              { icon: CreditCard, title: '₹500 per course', body: 'Default price, clearly shown. No hidden platform fee.' },
+              { icon: CreditCard, title: t('From ₹499 per course', 'ఒక కోర్సు ₹499 నుండి'), body: t('Offer price shown clearly before checkout. No hidden platform fee.', 'చెల్లింపు ముందు ఆఫర్ ధర స్పష్టంగా కనిపిస్తుంది. దాచిన రుసుము లేదు.') },
               { icon: LockKeyhole, title: 'Server-verified access', body: 'Course access is enforced by the backend on every test and explanation.' },
               { icon: Languages, title: 'Bilingual learning', body: 'English and Telugu questions, explanations and tutor replies.' },
             ].map((b) => (
@@ -539,10 +560,10 @@ export default function LandingPage() {
             {FAQS.map((f) => (
               <details key={f.q} className="card group px-5 py-4 open:shadow-none">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-left text-sm font-bold sm:text-base [&::-webkit-details-marker]:hidden">
-                  {f.q}
+                  {t(f.q, f.qTe)}
                   <ChevronDown size={17} className="shrink-0 text-muted transition-transform group-open:rotate-180" />
                 </summary>
-                <p className="mt-3 text-sm leading-relaxed text-muted">{f.a}</p>
+                <p className="mt-3 text-sm leading-relaxed text-ink-soft">{t(f.a, f.aTe)}</p>
               </details>
             ))}
           </div>

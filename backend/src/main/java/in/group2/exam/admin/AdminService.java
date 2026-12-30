@@ -129,8 +129,9 @@ public class AdminService {
 
     private CouponView couponView(Coupon c) {
         String courseName = c.getCourseId() == null ? null : courseRepository.findById(c.getCourseId()).map(Course::getName).orElse("(removed)");
+        int remaining = c.getMaxUses() == 0 ? -1 : Math.max(0, c.getMaxUses() - c.getUsedCount());
         return new CouponView(c.getId(), c.getCode(), c.getDescription(), c.getDiscountType().name(), c.getDiscountValue(), c.getMaxDiscount(),
-                c.getCourseId(), courseName, c.getMaxUses(), c.getUsedCount(), c.getPerUserLimit(), c.getValidFrom(), c.getValidUntil(), c.isActive(), c.getCreatedAt());
+                c.getCourseId(), courseName, c.getMaxUses(), c.getUsedCount(), remaining, c.getPerUserLimit(), c.getValidFrom(), c.getValidUntil(), c.isActive(), c.getCreatedAt());
     }
 
     public List<CouponView> listCoupons() {
@@ -169,7 +170,7 @@ public class AdminService {
         c.setDiscountValue(req.discountValue());
         c.setMaxDiscount(req.maxDiscount());
         c.setCourseId(req.courseId());
-        c.setMaxUses(req.maxUses());
+        c.setMaxUses(req.maxUses() == null ? 100 : req.maxUses());
         c.setPerUserLimit(req.perUserLimit());
         c.setValidFrom(req.validFrom() == null ? Instant.now() : req.validFrom());
         c.setValidUntil(req.validUntil());

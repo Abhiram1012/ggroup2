@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
+  AlertTriangle,
   ArrowLeft,
   BookOpenCheck,
   FileQuestion,
@@ -18,21 +19,24 @@ import {
 import { useAuth } from '../lib/auth'
 import { cn, initials } from '../lib/utils'
 import { Logo } from './Logo'
-import { ThemeToggle } from './PublicChrome'
+import { LanguageToggle, ThemeToggle } from './PublicChrome'
+import { useLanguage } from '../lib/language'
 
 const ITEMS = [
-  { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
-  { to: '/admin/content', label: 'Exams & Courses', icon: BookOpenCheck },
-  { to: '/admin/tests', label: 'Mock Tests', icon: ListChecks },
-  { to: '/admin/questions', label: 'Question Bank', icon: FileQuestion },
-  { to: '/admin/students', label: 'Students & Support', icon: UsersRound },
-  { to: '/admin/finance', label: 'Payments & Coupons', icon: IndianRupee },
-  { to: '/admin/engagement', label: 'AI & Announcements', icon: Sparkles },
-  { to: '/admin/settings', label: 'Settings & Audit', icon: Settings },
+  { to: '/admin', label: 'Overview', labelTe: 'ఓవర్‌వ్యూ', icon: LayoutDashboard, end: true },
+  { to: '/admin/content', label: 'Exams & Courses', labelTe: 'పరీక్షలు & కోర్సులు', icon: BookOpenCheck },
+  { to: '/admin/tests', label: 'Mock Tests', labelTe: 'మాక్ టెస్ట్‌లు', icon: ListChecks },
+  { to: '/admin/questions', label: 'Question Bank', labelTe: 'ప్రశ్న బ్యాంక్', icon: FileQuestion },
+  { to: '/admin/issues', label: 'Question Issues', labelTe: 'ప్రశ్న సమస్యలు', icon: AlertTriangle },
+  { to: '/admin/students', label: 'Students & Support', labelTe: 'విద్యార్థులు & సహాయం', icon: UsersRound },
+  { to: '/admin/finance', label: 'Payments & Coupons', labelTe: 'చెల్లింపులు & వౌచర్లు', icon: IndianRupee },
+  { to: '/admin/engagement', label: 'AI & Announcements', labelTe: 'AI & ప్రకటనలు', icon: Sparkles },
+  { to: '/admin/settings', label: 'Settings & Audit', labelTe: 'సెట్టింగ్‌లు & ఆడిట్', icon: Settings },
 ]
 
 function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth()
+  const { t } = useLanguage()
   const navigate = useNavigate()
   return (
     <div className="flex h-full flex-col">
@@ -42,7 +46,7 @@ function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
         </Link>
       </div>
       <div className="mx-4 mb-4 flex items-center gap-2 rounded-xl bg-accent-soft px-3 py-2 text-xs font-bold text-accent">
-        <ShieldCheck size={15} /> Admin console
+        <ShieldCheck size={15} /> {t('Admin console', 'అడ్మిన్ కన్సోల్')}
       </div>
       <nav className="no-scrollbar flex-1 overflow-y-auto px-3" aria-label="Admin navigation">
         <div className="space-y-0.5">
@@ -60,14 +64,14 @@ function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
               }
             >
               <item.icon size={17} strokeWidth={2.1} />
-              {item.label}
+              {t(item.label, item.labelTe)}
             </NavLink>
           ))}
         </div>
       </nav>
       <div className="space-y-2 border-t border-line p-3">
         <Link to="/app" onClick={onNavigate} className="btn btn-secondary btn-sm w-full justify-start">
-          <ArrowLeft size={15} /> Back to student view
+          <ArrowLeft size={15} /> {t('Back to student view', 'విద్యార్థి వీక్షణకు తిరిగి')}
         </Link>
         <div className="flex items-center gap-2.5 rounded-xl bg-surface-2/70 p-2.5">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-[0.68rem] font-extrabold text-bg">
@@ -98,6 +102,7 @@ function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
 export function AdminShell() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
+  const { t } = useLanguage()
   useEffect(() => setMobileOpen(false), [location.pathname])
   return (
     <div className="min-h-screen">
@@ -121,9 +126,10 @@ export function AdminShell() {
             <button className="btn btn-ghost btn-icon lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
               <Menu size={20} />
             </button>
-            <span className="text-sm font-semibold text-muted">Operations & content management</span>
+            <span className="text-sm font-semibold text-muted">{t('Operations & content management', 'ఆపరేషన్స్ & కంటెంట్ నిర్వహణ')}</span>
           </div>
           <div className="flex items-center gap-1">
+            <LanguageToggle />
             <ThemeToggle />
           </div>
         </header>

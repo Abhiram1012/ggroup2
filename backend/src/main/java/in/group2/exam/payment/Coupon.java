@@ -39,7 +39,7 @@ public class Coupon {
     private UUID courseId;
 
     @Column(name = "max_uses", nullable = false)
-    private int maxUses;
+    private int maxUses = 100;
 
     @Column(name = "used_count", nullable = false)
     private int usedCount;

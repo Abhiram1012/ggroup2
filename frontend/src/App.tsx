@@ -9,7 +9,7 @@ import { Logo } from './components/Logo'
 import { ThemeToggle } from './components/PublicChrome'
 import LandingPage from './pages/public/LandingPage'
 import PublicCoursePage from './pages/public/PublicCoursePage'
-import { PrivacyPage, TermsPage } from './pages/public/LegalPages'
+import { DisclaimerPage, PrivacyPage, TermsPage } from './pages/public/LegalPages'
 import { ForgotPasswordPage, LoginPage, RegisterPage, VerifyPage } from './pages/auth/AuthPages'
 import DashboardPage from './pages/student/DashboardPage'
 import CoursesPage from './pages/student/CoursesPage'
@@ -31,6 +31,8 @@ import AdminStudentsPage from './pages/admin/AdminStudentsPage'
 import AdminFinancePage from './pages/admin/AdminFinancePage'
 import AdminEngagementPage from './pages/admin/AdminEngagementPage'
 import AdminSettingsPage from './pages/admin/AdminSettingsPage'
+import AdminIssuesPage from './pages/admin/AdminIssuesPage'
+import MyIssuesPage from './pages/student/MyIssuesPage'
 import { Button } from './components/ui'
 
 function FullScreenLoader({ label = 'Loading…' }: { label?: string }) {
@@ -148,6 +150,7 @@ export default function App() {
           <Route path="/courses/:slug" element={<PublicCoursePage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/terms" element={<TermsPage />} />
+          <Route path="/disclaimer" element={<DisclaimerPage />} />
 
           {/* Auth */}
           <Route path="/login" element={<LoginPage />} />
@@ -170,6 +173,7 @@ export default function App() {
               <Route path="ai-tutor" element={<TutorPage />} />
               <Route path="bookmarks" element={<BookmarksPage />} />
               <Route path="support" element={<SupportPage />} />
+              <Route path="issues" element={<MyIssuesPage />} />
               <Route path="profile" element={<ProfilePage />} />
             </Route>
 
@@ -182,6 +186,7 @@ export default function App() {
                 <Route path="content" element={<AdminContentPage />} />
                 <Route path="tests" element={<AdminTestsPage />} />
                 <Route path="questions" element={<AdminQuestionsPage />} />
+                <Route path="issues" element={<AdminIssuesPage />} />
                 <Route path="students" element={<AdminStudentsPage />} />
                 <Route path="finance" element={<AdminFinancePage />} />
                 <Route path="engagement" element={<AdminEngagementPage />} />

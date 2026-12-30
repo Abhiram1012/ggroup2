@@ -37,6 +37,7 @@ public class AdminContentService {
     private final MockTestRepository mockTestRepository;
     private final QuestionRepository questionRepository;
     private final QuestionVersionRepository questionVersionRepository;
+    private final in.group2.exam.auth.UserRepository userRepository;
     private final CatalogService catalogService;
     private final AuditService auditService;
     private final JdbcTemplate jdbc;
@@ -178,6 +179,7 @@ public class AdminContentService {
         c.setSummary(request.summary());
         c.setDescription(request.description());
         c.setPrice(price);
+        c.setOriginalPrice(request.originalPrice() == null ? null : request.originalPrice().setScale(2, java.math.RoundingMode.HALF_UP));
         c.setAccessDays(request.accessDays());
         c.setLifetimeAccess(request.lifetimeAccess());
         c.setPurchaseEnabled(request.purchaseEnabled());
@@ -219,6 +221,7 @@ public class AdminContentService {
         c.setSummary(request.summary());
         c.setDescription(request.description());
         c.setPrice(newPrice);
+        if (request.originalPrice() != null) c.setOriginalPrice(request.originalPrice().setScale(2, java.math.RoundingMode.HALF_UP));
         c.setAccessDays(request.accessDays());
         c.setLifetimeAccess(request.lifetimeAccess());
         c.setPurchaseEnabled(request.purchaseEnabled());
@@ -718,29 +721,73 @@ public class AdminContentService {
     }
 
     public List<QuestionAdminView> listQuestions(UUID subjectId, UUID courseId, UUID topicId, QuestionStatus status, String language, String q, String difficulty) {
+        return listQuestions(subjectId, courseId, topicId, status, language, q, difficulty, null, null);
+    }
+
+    public List<QuestionAdminView> listQuestions(UUID subjectId, UUID courseId, UUID topicId, QuestionStatus status, String language, String q, String difficulty,
+                                                 UUID examinationId, UUID mockTestId) {
         List<UUID> courseSubjectIds = null;
         if (courseId != null) {
             courseSubjectIds = subjectRepository.findByCourseIdAndDeletedAtIsNullOrderBySortOrderAscNameAsc(courseId).stream().map(Subject::getId).toList();
             if (courseSubjectIds.isEmpty()) return List.of();
+        } else if (examinationId != null) {
+            List<UUID> examCourseIds = courseRepository.findForAdmin(examinationId).stream().map(Course::getId).toList();
+            if (examCourseIds.isEmpty()) return List.of();
+            courseSubjectIds = examCourseIds.stream()
+                    .flatMap(cid -> subjectRepository.findByCourseIdAndDeletedAtIsNullOrderBySortOrderAscNameAsc(cid).stream())
+                    .map(Subject::getId).toList();
+            if (courseSubjectIds.isEmpty()) return List.of();
+        }
+        List<UUID> mockQuestionIds = null;
+        if (mockTestId != null) {
+            mockQuestionIds = jdbc.queryForList("select question_id from mock_test_questions where mock_test_id = ?", UUID.class, mockTestId);
+            if (mockQuestionIds.isEmpty()) return List.of();
         }
         final List<UUID> subjectFilter = courseSubjectIds;
+        final List<UUID> mockFilter = mockQuestionIds;
+        final UUID idSearch;
+        if (q != null && !q.isBlank()) {
+            UUID parsed = null;
+            try { parsed = UUID.fromString(q.trim()); } catch (IllegalArgumentException ignored) { }
+            idSearch = parsed;
+        } else {
+            idSearch = null;
+        }
         Specification<Question> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.isNull(root.get("deletedAt")));
             if (subjectId != null) predicates.add(cb.equal(root.get("subjectId"), subjectId));
             if (subjectFilter != null) predicates.add(root.get("subjectId").in(subjectFilter));
             if (topicId != null) predicates.add(cb.equal(root.get("topicId"), topicId));
+            if (mockFilter != null) predicates.add(root.get("id").in(mockFilter));
             if (status != null) predicates.add(cb.equal(root.get("status"), status));
             if (language != null && !language.isBlank()) predicates.add(cb.equal(root.get("language"), language.trim()));
             if (difficulty != null && !difficulty.isBlank()) predicates.add(cb.equal(root.get("difficulty"), in.group2.exam.common.Enums.Difficulty.valueOf(difficulty.trim().toUpperCase())));
             if (q != null && !q.isBlank()) {
                 String like = "%" + q.trim().toLowerCase() + "%";
-                predicates.add(cb.or(cb.like(cb.lower(root.get("questionText")), like), cb.like(cb.lower(cb.coalesce(root.get("sourceRef"), "")), like)));
+                Predicate textMatch = cb.or(cb.like(cb.lower(root.get("questionText")), like),
+                        cb.like(cb.lower(cb.coalesce(root.get("sourceRef"), "")), like));
+                if (idSearch != null) textMatch = cb.or(textMatch, cb.equal(root.get("id"), idSearch));
+                predicates.add(textMatch);
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };
         List<Question> questions = questionRepository.findAll(spec, PageRequest.of(0, 500, Sort.by(Sort.Direction.DESC, "createdAt"))).getContent();
         return questions.stream().map(this::questionView).toList();
+    }
+
+    public List<QuestionVersionView> questionHistory(UUID id) {
+        questionRepository.findByIdAndDeletedAtIsNull(id).orElseThrow(() -> ApiException.notFound("QUESTION_NOT_FOUND", "Question not found."));
+        Map<UUID, String> users = new HashMap<>();
+        return questionVersionRepository.findByQuestionIdOrderByVersionNoDesc(id).stream().map(v -> {
+            String name = null;
+            if (v.getChangedBy() != null) {
+                name = users.computeIfAbsent(v.getChangedBy(), uid -> userRepository.findById(uid)
+                        .map(u -> u.getFullName() == null || u.getFullName().isBlank() ? u.getEmail() : u.getFullName() + " (" + u.getEmail() + ")")
+                        .orElse(uid.toString()));
+            }
+            return new QuestionVersionView(v.getId(), v.getVersionNo(), v.getChangedBy(), name, v.getCreatedAt(), v.getSnapshot());
+        }).toList();
     }
 
     public QuestionAdminView getQuestion(UUID id) {
@@ -750,12 +797,15 @@ public class AdminContentService {
     private QuestionAdminView questionView(Question q) {
         Subject subject = subjectRepository.findById(q.getSubjectId()).orElse(null);
         Course course = subject == null ? null : courseRepository.findById(subject.getCourseId()).orElse(null);
+        Examination exam = course == null ? null : examinationRepository.findById(course.getExaminationId()).orElse(null);
         String topicName = q.getTopicId() == null ? null : topicRepository.findById(q.getTopicId()).map(Topic::getName).orElse(null);
         List<OptionRequest> options = q.getOptions().stream().sorted(Comparator.comparingInt(QuestionOption::getSortOrder))
                 .map(o -> new OptionRequest(o.getOptionKey(), o.getOptionText(), o.getOptionImageUrl(), o.isCorrect())).toList();
         boolean duplicates = q.getContentHash() != null && questionRepository.countByContentHashAndDeletedAtIsNull(q.getContentHash()) > 1;
         return new QuestionAdminView(q.getId(), q.getQuestionGroupId(), q.getSubjectId(), subject == null ? "" : subject.getName(),
-                course == null ? null : course.getId(), course == null ? "" : course.getName(), q.getTopicId(), topicName, q.getLanguage(),
+                course == null ? null : course.getId(), course == null ? "" : course.getName(),
+                exam == null ? null : exam.getId(), exam == null ? "" : exam.getName(),
+                q.getTopicId(), topicName, q.getLanguage(),
                 q.getQuestionText(), q.getQuestionImageUrl(), q.getDifficulty(), q.getMarks(), q.getNegativeMarks(), q.getSourceRef(),
                 q.getExplanation(), q.getStatus(), q.getCurrentVersion(), q.getContentHash(), options, q.getCreatedAt(), q.getUpdatedAt(), duplicates);
     }

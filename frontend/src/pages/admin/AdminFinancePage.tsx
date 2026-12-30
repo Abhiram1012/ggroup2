@@ -24,7 +24,7 @@ interface CouponDraft {
 
 const emptyCoupon: CouponDraft = {
   code: '', description: '', discountType: 'PERCENT', discountValue: '', maxDiscount: '', courseId: '',
-  maxUses: '0', perUserLimit: '1', validFrom: '', validUntil: '', active: true,
+  maxUses: '100', perUserLimit: '1', validFrom: '', validUntil: '', active: true,
 }
 
 export default function AdminFinancePage() {
@@ -85,7 +85,7 @@ export default function AdminFinancePage() {
         discountValue: Number(draft.discountValue),
         maxDiscount: draft.maxDiscount ? Number(draft.maxDiscount) : undefined,
         courseId: draft.courseId || undefined,
-        maxUses: Number(draft.maxUses || 0),
+        maxUses: draft.maxUses.trim() === '' ? 100 : Number(draft.maxUses),
         perUserLimit: Number(draft.perUserLimit || 1),
         validFrom: toIso(draft.validFrom),
         validUntil: toIso(draft.validUntil),
@@ -136,6 +136,8 @@ export default function AdminFinancePage() {
     const value = Number(draft.discountValue)
     if (!Number.isFinite(value) || value <= 0) return setCouponError('Enter a discount value greater than zero.')
     if (draft.discountType === 'PERCENT' && value > 100) return setCouponError('Percentage discount cannot be more than 100%.')
+    const maxUses = draft.maxUses.trim() === '' ? 100 : Number(draft.maxUses)
+    if (!Number.isFinite(maxUses) || maxUses < 0 || !Number.isInteger(maxUses)) return setCouponError('Maximum redemptions must be a whole number of 0 or more.')
     if (draft.validFrom && draft.validUntil && new Date(draft.validUntil) <= new Date(draft.validFrom)) return setCouponError('Expiry must be after the start date.')
     saveCouponMutation.mutate()
   }
@@ -158,15 +160,15 @@ export default function AdminFinancePage() {
     <div>
       <PageHeader
         eyebrow="Finance"
-        title="Payments & coupons"
-        description="Track course purchases, issue refunds with an audit trail, export transactions and manage discount coupons."
+        title="Payments & vouchers"
+        description="Track course purchases, issue refunds with an audit trail, export transactions and manage discount vouchers."
         actions={canManage ? <Button variant="secondary" size="sm" onClick={exportCsv} loading={exporting}><Download size={15} /> Export CSV</Button> : undefined}
       />
 
       <Tabs defaultValue="payments">
         <TabsList className="max-w-md">
           <TabsTrigger value="payments">Transactions</TabsTrigger>
-          <TabsTrigger value="coupons">Coupons</TabsTrigger>
+          <TabsTrigger value="coupons">Vouchers</TabsTrigger>
         </TabsList>
 
         <TabsContent value="payments">
@@ -250,12 +252,12 @@ export default function AdminFinancePage() {
             <Alert tone="danger" title="Could not load coupons">{getApiError(couponsQuery.error).message}</Alert>
           ) : (
             <>
-              <div className="mb-4 flex items-center justify-between gap-3">
-                <p className="text-sm text-muted"><strong className="text-ink">{(couponsQuery.data || []).length}</strong> coupon{(couponsQuery.data || []).length === 1 ? '' : 's'} configured. Coupons can apply to one course or all courses.</p>
-                <Button size="sm" onClick={openNewCoupon}><Plus size={15} /> New coupon</Button>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-muted"><strong className="text-ink">{(couponsQuery.data || []).length}</strong> voucher{(couponsQuery.data || []).length === 1 ? '' : 's'} configured. The default campaign limit is 100 redemptions per voucher and can be changed per voucher.</p>
+                <Button size="sm" onClick={openNewCoupon}><Plus size={15} /> New voucher</Button>
               </div>
               {(couponsQuery.data || []).length === 0 ? (
-                <EmptyState icon={<Ticket size={26} />} title="No coupons yet" description="Create a launch offer or a partner coupon. You control the discount, course scope, usage limits and validity window." action={<Button onClick={openNewCoupon}><Plus size={15} /> Create coupon</Button>} />
+                <EmptyState icon={<Ticket size={26} />} title="No vouchers yet" description="Create a launch offer or a partner voucher. You control the discount, course scope, redemption limit and validity window." action={<Button onClick={openNewCoupon}><Plus size={15} /> Create voucher</Button>} />
               ) : (
                 <div className="card overflow-hidden">
                   <div className="overflow-x-auto">
@@ -275,12 +277,20 @@ export default function AdminFinancePage() {
                             <td className="text-xs font-semibold">{c.courseName || 'All courses'}</td>
                             <td className="whitespace-nowrap text-xs">
                               <span className="font-bold">{c.usedCount}</span> / {c.maxUses === 0 ? '∞' : c.maxUses}
-                              <p className="text-[0.68rem] text-muted">limit {c.perUserLimit}/student</p>
+                              <p className="text-[0.68rem] text-muted">
+                                {c.maxUses === 0 ? 'Unlimited redemptions' : `${Math.max(0, c.remainingUses ?? c.maxUses - c.usedCount)} remaining`} · {c.perUserLimit}/student
+                              </p>
                             </td>
                             <td className="whitespace-nowrap text-xs text-muted">
                               {c.validFrom ? formatDate(c.validFrom) : 'Now'} → {c.validUntil ? formatDate(c.validUntil) : 'No expiry'}
                             </td>
-                            <td><Badge tone={c.active ? 'success' : 'neutral'}>{c.active ? 'Active' : 'Disabled'}</Badge></td>
+                            <td>
+                              <div className="flex flex-col items-start gap-1">
+                                <Badge tone={c.active ? 'success' : 'neutral'}>{c.active ? 'Active' : 'Disabled'}</Badge>
+                                {c.active && c.maxUses > 0 && c.usedCount >= c.maxUses && <Badge tone="warning">Offer closed</Badge>}
+                                {c.active && c.validUntil && new Date(c.validUntil).getTime() < Date.now() && <Badge tone="danger">Expired</Badge>}
+                              </div>
+                            </td>
                             <td className="text-right">
                               <div className="flex justify-end gap-1">
                                 <Button variant="ghost" size="sm" onClick={() => openEditCoupon(c)}><Pencil size={14} /> Edit</Button>
@@ -325,20 +335,20 @@ export default function AdminFinancePage() {
       <Modal
         open={couponOpen}
         onOpenChange={(v) => { if (!v && !saveCouponMutation.isPending) setCouponOpen(false) }}
-        title={editingCoupon ? `Edit coupon ${editingCoupon.code}` : 'Create a coupon'}
-        description="Set the discount, scope, usage limits and validity. Students apply the code at checkout."
+        title={editingCoupon ? `Edit voucher ${editingCoupon.code}` : 'Create a voucher'}
+        description="Set the discount, scope, redemption limit and validity. Students apply the voucher at checkout."
         size="lg"
         footer={
           <>
             <Button variant="secondary" onClick={() => setCouponOpen(false)} disabled={saveCouponMutation.isPending}>Cancel</Button>
-            <Button loading={saveCouponMutation.isPending} onClick={submitCoupon}>{editingCoupon ? 'Save coupon' : 'Create coupon'}</Button>
+            <Button loading={saveCouponMutation.isPending} onClick={submitCoupon}>{editingCoupon ? 'Save voucher' : 'Create voucher'}</Button>
           </>
         }
       >
         <div className="space-y-4">
           {couponError && <Alert tone="danger">{couponError}</Alert>}
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Coupon code" htmlFor="c-code" required hint="Students enter this at checkout. Letters and numbers work best.">
+            <Field label="Voucher code" htmlFor="c-code" required hint="Students enter this at checkout. Letters and numbers work best.">
               <Input id="c-code" value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value.toUpperCase().replace(/\s+/g, '') })} placeholder="e.g. GROUP2LAUNCH" maxLength={40} />
             </Field>
             <Field label="Description (internal)" htmlFor="c-desc">
@@ -366,7 +376,7 @@ export default function AdminFinancePage() {
                 {courseOptions.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </Select>
             </Field>
-            <Field label="Total uses" htmlFor="c-maxuses" hint="0 means unlimited total uses.">
+            <Field label="Maximum redemptions" htmlFor="c-maxuses" hint="Default 100 per campaign. Enter 0 for unlimited.">
               <Input id="c-maxuses" type="number" min={0} step={1} value={draft.maxUses} onChange={(e) => setDraft({ ...draft, maxUses: e.target.value })} />
             </Field>
             <Field label="Uses per student" htmlFor="c-peruser">
@@ -383,8 +393,8 @@ export default function AdminFinancePage() {
           </div>
           <div className="flex items-center justify-between rounded-xl border border-line bg-surface-2/50 px-4 py-3">
             <div>
-              <p className="text-sm font-bold">Coupon active</p>
-              <p className="text-xs text-muted">Inactive coupons are rejected at checkout.</p>
+              <p className="text-sm font-bold">Voucher active</p>
+              <p className="text-xs text-muted">Inactive vouchers are rejected at checkout.</p>
             </div>
             <Switch checked={draft.active} onCheckedChange={(v) => setDraft({ ...draft, active: v })} label={draft.active ? 'Active' : 'Inactive'} />
           </div>
@@ -394,9 +404,9 @@ export default function AdminFinancePage() {
       <ConfirmDialog
         open={!!disableTarget}
         onOpenChange={(v) => !v && setDisableTarget(null)}
-        title={`Disable coupon ${disableTarget?.code}?`}
-        description="Students will no longer be able to apply this coupon. Existing purchases that used it are not affected."
-        confirmLabel="Disable coupon"
+        title={`Disable voucher ${disableTarget?.code}?`}
+        description="Students will no longer be able to apply this voucher. Existing purchases that used it are not affected."
+        confirmLabel="Disable voucher"
         loading={disableMutation.isPending}
         onConfirm={() => disableTarget && disableMutation.mutate(disableTarget.id)}
       />

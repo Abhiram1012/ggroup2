@@ -16,7 +16,7 @@ public final class PaymentDtos {
     }
 
     public record QuoteResponse(
-            UUID courseId, String courseTitle, BigDecimal baseAmount, BigDecimal discountAmount, BigDecimal finalAmount,
+            UUID courseId, String courseTitle, BigDecimal baseAmount, BigDecimal originalPrice, BigDecimal discountAmount, BigDecimal finalAmount,
             String currency, int accessDays, boolean lifetimeAccess, String couponCode, String couponDescription,
             boolean renewal, Instant currentExpiry, boolean canPurchase, String message
     ) {

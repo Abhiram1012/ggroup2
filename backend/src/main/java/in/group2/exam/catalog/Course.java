@@ -46,6 +46,9 @@ public class Course {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal price = new BigDecimal("500.00");
 
+    @Column(name = "original_price", precision = 10, scale = 2)
+    private BigDecimal originalPrice;
+
     @Column(nullable = false, length = 3)
     private String currency = "INR";
 

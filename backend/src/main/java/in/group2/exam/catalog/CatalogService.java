@@ -56,7 +56,7 @@ public class CatalogService {
         long subjectCount = count("select count(*) from subjects where course_id = ? and deleted_at is null", c.getId());
         long testCount = count("select count(*) from mock_tests where course_id = ? and published = true and deleted_at is null", c.getId());
         return new CourseCard(c.getId(), c.getExaminationId(), examName, examCode, c.getCode(), c.getSlug(), c.getName(), c.getLevel(),
-                c.getSummary(), c.getDescription(), c.getPrice(), c.getCurrency(), c.getAccessDays(), c.isLifetimeAccess(),
+                c.getSummary(), c.getDescription(), c.getPrice(), c.getOriginalPrice(), c.getCurrency(), c.getAccessDays(), c.isLifetimeAccess(),
                 c.isPurchaseEnabled(), c.isPublished(), c.isFeatured(), c.getBadge(),
                 c.getHighlights() == null ? List.of() : c.getHighlights(), c.getSortOrder(), subjectCount, testCount, c.getCreatedAt());
     }

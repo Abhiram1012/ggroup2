@@ -172,7 +172,8 @@ public class QuestionImportService {
             case "questionid", "id" -> "sourceRef";
             case "topic", "topicname" -> "topic";
             case "subtopic", "topicdetail" -> "subtopic";
-            case "section", "subjectcode" -> "section";
+            case "section", "sectioncode", "subjectcode", "subject", "subjectname" -> "section";
+            case "questionno", "questionnumber" -> "sourceRef";
             case "exam" -> "exam";
             default -> null;
         };
@@ -422,8 +423,60 @@ public class QuestionImportService {
         return text == null ? "" : text.toLowerCase(Locale.ROOT).trim().replaceAll("\\s+", " ");
     }
 
+    private static String compactKey(String value) {
+        return value == null ? "" : value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+    }
+
+    /** Maps common APPSC section codes, subject names and aliases to a subject configured for the course. */
+    static Subject resolveSubject(Map<String, Subject> subjectsByKey, String sectionValue) {
+        String raw = sectionValue == null ? "" : sectionValue.trim();
+        if (raw.isEmpty()) return null;
+        String nameKey = raw.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
+        Subject direct = subjectsByKey.get("name:" + nameKey);
+        if (direct != null) return direct;
+        String code = compactKey(raw);
+        Subject byCode = subjectsByKey.get("code:" + code);
+        if (byCode != null) return byCode;
+        String alias = switch (code) {
+            case "ih", "history", "indianhistory", "ancienthistory", "medievalhistory", "modernhistory" -> "indian history";
+            case "geo", "geog", "geography", "indiangeography", "apgeography" -> "geography";
+            case "soc", "is", "society", "indiansociety", "socialpolicy", "socialissues", "social" -> "indian society";
+            case "ca", "currentaffairs", "currentaffair", "currentevents", "nationalaffairs" -> "current affairs";
+            case "ma", "mentalability", "reasoning", "mentalaptitude", "aptitude" -> "mental ability";
+            case "gs", "generalstudies", "generalscience", "science", "scienceandtechnology", "environment", "environmentandecology", "ap", "andhrapradesh", "appsc" -> "general studies";
+            case "polity", "indianpolity", "constitution" -> "indian polity";
+            case "economy", "indianeconomy", "economics" -> "indian economy";
+            default -> null;
+        };
+        if (alias == null) return null;
+        Subject resolved = subjectsByKey.get("name:" + alias);
+        if (resolved != null) return resolved;
+        // Polity, economy and Andhra Pradesh topics belong to General Studies when that is the configured subject.
+        return subjectsByKey.get("name:general studies");
+    }
+
+    private Map<String, Subject> subjectIndex(UUID courseId) {
+        Map<String, Subject> index = new HashMap<>();
+        for (Subject s : subjectRepository.findByCourseIdAndDeletedAtIsNullOrderBySortOrderAscNameAsc(courseId)) {
+            index.put("name:" + s.getName().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim(), s);
+            String[] words = s.getName().trim().split("\\s+");
+            StringBuilder initials = new StringBuilder();
+            for (String w : words) if (!w.isBlank()) initials.append(w.charAt(0));
+            index.putIfAbsent("code:" + initials.toString().toLowerCase(Locale.ROOT), s);
+            index.putIfAbsent("code:" + compactKey(s.getName()), s);
+        }
+        return index;
+    }
+
+    private static void applySectionSubject(Map<String, Object> row, Map<String, Subject> subjectIndex) {
+        String current = val(row, "subjectId");
+        if (!current.isBlank()) return;
+        Subject resolved = resolveSubject(subjectIndex, val(row, "section"));
+        if (resolved != null) row.put("subjectId", resolved.getId().toString());
+    }
+
     @SuppressWarnings("unchecked")
-    private Map<String, Object> validateRow(Map<String, Object> raw, Set<String> hashesInBatch, UUID subjectId, UUID batchTopicId) {
+    private Map<String, Object> validateRow(Map<String, Object> raw, Set<String> hashesInBatch, Set<UUID> allowedSubjectIds) {
         Map<String, String> r = new LinkedHashMap<>();
         for (String key : List.of("language", "questionText", "questionImageUrl", "optionA", "optionB", "optionC", "optionD", "optionE", "optionF",
                 "correctOption", "difficulty", "marks", "negativeMarks", "explanation", "sourceRef", "topic", "translatedQuestionText", "translatedExplanation")) {
@@ -433,7 +486,18 @@ public class QuestionImportService {
         String rowNumber = val(raw, "rowNumber").isEmpty() ? "?" : val(raw, "rowNumber");
         List<String> errors = new ArrayList<>();
         String rowSubjectId = val(raw, "subjectId");
-        if (rowSubjectId.isBlank()) errors.add("Select a subject or include a supported section code so this question can be categorized.");
+        if (rowSubjectId.isBlank()) {
+            String section = val(raw, "section");
+            errors.add(section.isBlank()
+                    ? "Select a subject (or add a supported section code) so this question can be categorized."
+                    : "Section code '" + section + "' is not supported for this course. Select the subject manually for this row.");
+        } else if (allowedSubjectIds != null && !allowedSubjectIds.isEmpty()) {
+            try {
+                if (!allowedSubjectIds.contains(UUID.fromString(rowSubjectId))) errors.add("The selected subject does not belong to this course. Choose a subject from this course.");
+            } catch (IllegalArgumentException ex) {
+                errors.add("The selected subject is not valid. Choose a subject from this course.");
+            }
+        }
         String language = r.get("language").toLowerCase(Locale.ROOT);
         if (language.isEmpty()) language = "en";
         if (!List.of("en", "te").contains(language)) errors.add("Language must be en or te.");
@@ -522,11 +586,17 @@ public class QuestionImportService {
         return out;
     }
 
-    private List<Map<String, Object>> validateAll(List<Map<String, Object>> rows) {
+    private List<Map<String, Object>> validateAll(List<Map<String, Object>> rows, Set<UUID> allowedSubjectIds) {
         List<Map<String, Object>> validated = new ArrayList<>();
         Set<String> hashes = new HashSet<>();
-        for (Map<String, Object> row : rows) validated.add(validateRow(row, hashes, null, null));
+        for (Map<String, Object> row : rows) validated.add(validateRow(row, hashes, allowedSubjectIds));
         return validated;
+    }
+
+    private Set<UUID> courseSubjectIds(UUID courseId) {
+        if (courseId == null) return Set.of();
+        return subjectRepository.findByCourseIdAndDeletedAtIsNullOrderBySortOrderAscNameAsc(courseId).stream()
+                .map(Subject::getId).collect(java.util.stream.Collectors.toSet());
     }
 
     private void applyCounts(QuestionImportBatch batch, List<Map<String, Object>> rows) {
@@ -588,24 +658,16 @@ public class QuestionImportService {
         List<Map<String, String>> parsed = parseFile(name, bytes);
         UploadedFile stored = storageService.store(actor.getId(), "QUESTION_IMPORT", name, file.getContentType(), bytes);
 
-        Map<String, Subject> subjects = new HashMap<>();
-        for (Subject available : subjectRepository.findByCourseIdAndDeletedAtIsNullOrderBySortOrderAscNameAsc(courseId)) {
-            subjects.put(available.getName().toLowerCase(Locale.ROOT), available);
-        }
-        Map<String, String> sectionToSubject = Map.of("ih", "indian history", "geo", "geography", "soc", "indian society", "ca", "current affairs", "ma", "mental ability");
+        Map<String, Subject> subjects = subjectIndex(courseId);
+        Set<UUID> allowedSubjectIds = courseSubjectIds(courseId);
         List<Map<String, Object>> rawRows = new ArrayList<>();
         for (Map<String, String> parsedRow : parsed) {
             Map<String, Object> row = new LinkedHashMap<>(parsedRow);
-            Subject rowSubject = subject;
-            if (rowSubject == null) {
-                String section = parsedRow.getOrDefault("section", "").toLowerCase(Locale.ROOT);
-                String subjectName = sectionToSubject.getOrDefault(section, section);
-                rowSubject = subjects.get(subjectName);
-            }
+            Subject rowSubject = subject != null ? subject : resolveSubject(subjects, parsedRow.get("section"));
             row.put("subjectId", rowSubject == null ? "" : rowSubject.getId().toString());
             rawRows.add(row);
         }
-        List<Map<String, Object>> validated = validateAll(rawRows);
+        List<Map<String, Object>> validated = validateAll(rawRows, allowedSubjectIds);
         QuestionImportBatch batch = new QuestionImportBatch();
         batch.setUserId(actor.getId());
         batch.setCourseId(courseId);
@@ -629,16 +691,18 @@ public class QuestionImportService {
         if (batch.getStatus() != ImportStatus.PREVIEW) throw ApiException.conflict("IMPORT_ALREADY_CLOSED", "This import batch is no longer editable.");
         if (rows == null || rows.isEmpty()) throw ApiException.badRequest("EMPTY_FILE", "The batch has no rows.");
         if (rows.size() > MAX_ROWS) throw ApiException.badRequest("TOO_MANY_ROWS", "A single batch can contain at most " + MAX_ROWS + " questions.");
-        // Keep only known fields and preserve row numbers.
+        // Keep only known fields, preserve row numbers and resolve newly chosen section codes.
+        Map<String, Subject> subjects = subjectIndex(batch.getCourseId());
         List<Map<String, Object>> cleaned = new ArrayList<>();
         int index = 2;
         for (Map<String, Object> row : rows) {
             Map<String, Object> copy = new LinkedHashMap<>(row);
             if (val(copy, "rowNumber").isEmpty()) copy.put("rowNumber", String.valueOf(index));
+            applySectionSubject(copy, subjects);
             index++;
             cleaned.add(copy);
         }
-        List<Map<String, Object>> validated = validateAll(cleaned);
+        List<Map<String, Object>> validated = validateAll(cleaned, courseSubjectIds(batch.getCourseId()));
         applyCounts(batch, validated);
         batchRepository.save(batch);
         auditService.log(actor.getId(), actor.getEmail(), "IMPORT_EDIT", "QUESTION_IMPORT_BATCH", batchId.toString(),
@@ -651,7 +715,14 @@ public class QuestionImportService {
         QuestionImportBatch batch = batchRepository.findById(batchId).orElseThrow(() -> ApiException.notFound("IMPORT_NOT_FOUND", "Import batch not found."));
         if (batch.getStatus() != ImportStatus.PREVIEW) throw ApiException.conflict("IMPORT_ALREADY_CLOSED", "This import batch was already processed.");
         if (request.addToMockTest() && !request.publish()) throw ApiException.badRequest("PUBLISH_REQUIRED", "Approve and publish the questions to add them to a mock test.");
-        List<Map<String, Object>> validated = validateAll(batch.getRows());
+        Map<String, Subject> subjects = subjectIndex(batch.getCourseId());
+        List<Map<String, Object>> resolvedRows = new ArrayList<>();
+        for (Map<String, Object> row : batch.getRows()) {
+            Map<String, Object> copy = new LinkedHashMap<>(row);
+            applySectionSubject(copy, subjects);
+            resolvedRows.add(copy);
+        }
+        List<Map<String, Object>> validated = validateAll(resolvedRows, courseSubjectIds(batch.getCourseId()));
         applyCounts(batch, validated);
         if (batch.getErrorRows() > 0) {
             batchRepository.save(batch);

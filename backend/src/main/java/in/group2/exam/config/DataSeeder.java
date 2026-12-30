@@ -421,6 +421,8 @@ public class DataSeeder implements ApplicationRunner {
         c.setSummary(summary);
         c.setDescription(description);
         c.setPrice(new BigDecimal(price));
+        if ("499".equals(price)) c.setOriginalPrice(new BigDecimal("999"));
+        else if ("799".equals(price)) c.setOriginalPrice(new BigDecimal("1799"));
         c.setAccessDays(days);
         c.setLifetimeAccess(false);
         c.setPurchaseEnabled(true);
@@ -528,16 +530,16 @@ public class DataSeeder implements ApplicationRunner {
     private void seedCatalogue(User admin) {
         Examination appsc = exam("APPSC-G2", "APPSC Group 2", "Andhra Pradesh Public Service Commission Group 2 services examination — Prelims and Mains preparation.");
 
-        Course appscPrelims = course(appsc, admin.getId(), "APPSC-G2-PRELIMS", "appsc-group-2-prelims", "APPSC Group 2 — Prelims", "PRELIMS", "500", 180,
+        Course appscPrelims = course(appsc, admin.getId(), "APPSC-G2-PRELIMS", "appsc-group-2-prelims", "APPSC Group 2 — Prelims", "PRELIMS", "499", 365,
                 "Full-length prelims mocks, subject-wise practice and bilingual explanations for APPSC Group 2.",
                 "A focused prelims preparation course covering General Studies, Indian History, Indian Polity, Indian Economy, Geography, Current Affairs and Mental Ability. Each mock test mirrors the objective pattern with negative marking, question-wise timing and detailed analytics.",
                 true, "Most popular",
                 List.of("Full-length prelims mock tests", "Subject-wise practice sets", "AI explanations in English and Telugu", "Time and accuracy analytics"), 1);
-        Course appscMains = course(appsc, admin.getId(), "APPSC-G2-MAINS", "appsc-group-2-mains", "APPSC Group 2 — Mains", "MAINS", "500", 180,
+        Course appscMains = course(appsc, admin.getId(), "APPSC-G2-MAINS", "appsc-group-2-mains", "APPSC Group 2 — Mains", "MAINS", "499", 365,
                 "Mains objective practice on governance, constitution and Andhra Pradesh administration.",
                 "Build mains-level clarity with objective practice on constitutional bodies, governance, Andhra Pradesh administration and current policy. Detailed explanations help you connect facts with analytical writing.",
                 false, null, List.of("Mains-pattern objective practice", "Governance and constitution focus", "Andhra Pradesh specific questions", "Model explanations"), 2);
-        Course appscComplete = course(appsc, admin.getId(), "APPSC-G2-COMPLETE", "appsc-group-2-complete", "APPSC Group 2 — Complete Preparation", "COMPLETE", "899", 365,
+        Course appscComplete = course(appsc, admin.getId(), "APPSC-G2-COMPLETE", "appsc-group-2-complete", "APPSC Group 2 — Complete Preparation", "COMPLETE", "799", 365,
                 "Prelims plus Mains practice in one complete APPSC Group 2 course, with a full year of access.",
                 "Everything in Prelims and Mains, plus integrated grand mock tests, a mixed revision bank and priority support. Choose this if you want a single preparation path from prelims to mains with 12 months of access.",
                 true, "Best value", List.of("Prelims + Mains coverage", "Grand mock tests", "12 months of access", "Priority email support"), 3);
@@ -757,7 +759,7 @@ public class DataSeeder implements ApplicationRunner {
             c.setDiscountValue(new BigDecimal("10"));
             c.setMaxDiscount(new BigDecimal("100"));
             c.setCourseId(null);
-            c.setMaxUses(0);
+            c.setMaxUses(100);
             c.setUsedCount(0);
             c.setPerUserLimit(1);
             c.setValidFrom(Instant.now());

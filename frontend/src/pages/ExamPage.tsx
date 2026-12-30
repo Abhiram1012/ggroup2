@@ -26,8 +26,10 @@ import { api, getApiError } from '../lib/api'
 import { useToast } from '../components/toast'
 import type { AnswerSaveResponse, AttemptQuestion, AttemptState } from '../lib/types'
 import { cn, formatClock, languageLabel, num } from '../lib/utils'
-import { Alert, Badge, Button, ConfirmDialog, DifficultyBadge, Modal } from '../components/ui'
-import { ThemeToggle } from '../components/PublicChrome'
+import { Alert, Badge, Button, ConfirmDialog, Modal, ProgressBar } from '../components/ui'
+import { LanguageToggle, ThemeToggle } from '../components/PublicChrome'
+import { useLanguage } from '../lib/language'
+import { IssueReportModal, mockTestNumberFromTitle } from '../components/IssueReportModal'
 
 type QuestionStatus = AttemptQuestion['status']
 
@@ -67,9 +69,35 @@ function countStatuses(questions: AttemptQuestion[]) {
   return { answered, answeredMarked, marked, notAnswered, notVisited, total: questions.length }
 }
 
+interface SectionGroup {
+  name: string
+  startIndex: number
+  questions: { q: AttemptQuestion; index: number }[]
+  answered: number
+  marked: number
+}
+
+function buildSections(questions: AttemptQuestion[]): SectionGroup[] {
+  const map = new Map<string, SectionGroup>()
+  questions.forEach((q, index) => {
+    const name = q.subjectName || 'General Studies'
+    let group = map.get(name)
+    if (!group) {
+      group = { name, startIndex: index, questions: [], answered: 0, marked: 0 }
+      map.set(name, group)
+    }
+    group.questions.push({ q, index })
+    if (q.status === 'ANSWERED' || q.status === 'ANSWERED_MARKED') group.answered++
+    if (q.status === 'MARKED' || q.status === 'ANSWERED_MARKED') group.marked++
+  })
+  return [...map.values()]
+}
+
 export default function ExamPage() {
   const reduceMotion = useReducedMotion()
   const { attemptId = '' } = useParams()
+  const { t } = useLanguage()
+  const [reportOpen, setReportOpen] = useState(false)
   const navigate = useNavigate()
   const toast = useToast()
   const qc = useQueryClient()
@@ -360,6 +388,10 @@ export default function ExamPage() {
 
   const counts = useMemo(() => countStatuses(questions), [questions])
   const answeredTotal = counts.answered + counts.answeredMarked
+  const sections = useMemo(() => buildSections(questions), [questions])
+  const currentSectionName = current?.subjectName || 'General Studies'
+  const currentSectionGroup = sections.find((s) => s.name === currentSectionName)
+  const currentSectionNumber = Math.max(1, sections.findIndex((s) => s.name === currentSectionName) + 1)
 
   if (stateQuery.isLoading) {
     return (
@@ -404,19 +436,61 @@ export default function ExamPage() {
         <h2 className="font-display text-lg font-semibold">Question palette</h2>
         <Badge tone="neutral">{counts.total} questions</Badge>
       </div>
-      <div className="grid grid-cols-5 gap-2 sm:grid-cols-6 lg:grid-cols-5">
-        {questions.map((q, idx) => (
-          <button
-            key={q.questionId}
-            onClick={() => goTo(idx)}
-            className={cn('relative flex h-10 w-full items-center justify-center rounded-xl border text-sm font-extrabold transition-transform hover:scale-105', paletteClass(q.status, idx === currentIndex))}
-            aria-label={`Question ${idx + 1}, ${q.status.replace(/_/g, ' ').toLowerCase()}`}
-            aria-current={idx === currentIndex ? 'true' : undefined}
-          >
-            {idx + 1}
-          </button>
-        ))}
+      <div className="mb-4 space-y-2 border-b border-line pb-4">
+        <p className="text-[0.68rem] font-bold uppercase tracking-[0.1em] text-muted">Sections</p>
+        {sections.map((section) => {
+          const pct = section.questions.length ? Math.round((section.answered / section.questions.length) * 100) : 0
+          const active = section.name === currentSectionName
+          return (
+            <button
+              key={section.name}
+              type="button"
+              onClick={() => goTo(section.startIndex)}
+              className={cn('w-full rounded-xl border px-3 py-2 text-left transition-colors', active ? 'border-primary bg-primary-soft/60' : 'border-line bg-surface hover:border-line-strong')}
+            >
+              <span className="flex items-center justify-between gap-2 text-xs font-bold">
+                <span className="truncate">{section.name}</span>
+                <span className="shrink-0 text-muted">{section.answered}/{section.questions.length}</span>
+              </span>
+              <ProgressBar value={pct} tone={pct === 100 ? 'success' : 'primary'} className="mt-1.5 h-1.5" />
+            </button>
+          )
+        })}
       </div>
+      {currentSectionGroup && (
+        <div className="mb-3">
+          <p className="mb-2 text-[0.68rem] font-bold uppercase tracking-[0.1em] text-primary">{currentSectionGroup.name} questions</p>
+          <div className="grid grid-cols-5 gap-2">
+            {currentSectionGroup.questions.map(({ q, index: idx }) => (
+              <button
+                key={q.questionId}
+                onClick={() => goTo(idx)}
+                className={cn('relative flex h-9 w-full items-center justify-center rounded-xl border text-xs font-extrabold transition-transform hover:scale-105', paletteClass(q.status, idx === currentIndex))}
+                aria-label={`Question ${idx + 1}, ${q.status.replace(/_/g, ' ').toLowerCase()}`}
+                aria-current={idx === currentIndex ? 'true' : undefined}
+              >
+                {idx + 1}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <details className="mb-4">
+        <summary className="cursor-pointer text-[0.68rem] font-bold uppercase tracking-[0.1em] text-muted">All questions ({questions.length})</summary>
+        <div className="mt-2 grid grid-cols-6 gap-2 sm:grid-cols-8 lg:grid-cols-6">
+          {questions.map((q, idx) => (
+            <button
+              key={q.questionId}
+              onClick={() => goTo(idx)}
+              className={cn('relative flex h-8 w-full items-center justify-center rounded-lg border text-[0.7rem] font-extrabold transition-transform hover:scale-105', paletteClass(q.status, idx === currentIndex))}
+              aria-label={`Question ${idx + 1}, ${q.status.replace(/_/g, ' ').toLowerCase()}`}
+              aria-current={idx === currentIndex ? 'true' : undefined}
+            >
+              {idx + 1}
+            </button>
+          ))}
+        </div>
+      </details>
       <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-2.5 border-t border-line pt-4 text-[0.72rem] font-semibold text-muted">
         <span className="flex items-center gap-2"><span className="flex h-5 w-5 items-center justify-center rounded-md border border-success bg-success text-[0.6rem] font-extrabold text-white">{counts.answered}</span> Answered</span>
         <span className="flex items-center gap-2"><span className="flex h-5 w-5 items-center justify-center rounded-md border border-primary bg-primary text-[0.6rem] font-extrabold text-on-primary">{counts.answeredMarked}</span> Answered &amp; marked</span>
@@ -455,6 +529,7 @@ export default function ExamPage() {
                 <span className="inline-flex items-center gap-1.5 text-success"><CloudCheck size={15} /> {lastSavedAt ? `Saved ${lastSavedAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : 'Autosave on'}</span>
               )}
             </div>
+            <LanguageToggle />
             <ThemeToggle />
             <div className={cn('flex items-center gap-2 rounded-xl border px-3 py-2', criticalTime ? 'animate-pulse border-danger bg-danger-soft' : lowTime ? 'border-warning bg-warning-soft' : 'border-line bg-surface')} role="timer" aria-label={`Time remaining ${formatClock(remaining)}`}>
               <Clock3 size={17} className={cn(criticalTime ? 'text-danger' : lowTime ? 'text-warning' : 'text-primary')} />
@@ -493,13 +568,53 @@ export default function ExamPage() {
       <div className="mx-auto grid max-w-[1440px] gap-5 px-4 py-5 sm:px-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
         {/* Main question area */}
         <main className="min-w-0">
+          {/* Section navigation: switch sections at any time without losing answers */}
+          <section className="card mb-4 p-3 sm:p-4" aria-label="Exam sections">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[0.68rem] font-bold uppercase tracking-[0.12em] text-muted">
+                {t('Sections', 'విభాగాలు')} · {t('Section', 'విభాగం')} {currentSectionNumber} / {sections.length}
+              </p>
+              <p className="text-[0.68rem] font-semibold text-muted">
+                {t('switch sections any time. Answers and the timer keep running.', 'ఏ సమయంలోనైనా విభాగం మార్చండి. సమాధానాలు, టైమర్ కొనసాగుతాయి.')}
+              </p>
+            </div>
+            <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+              {sections.map((section, sIdx) => {
+                const active = section.name === currentSectionName
+                const pct = section.questions.length ? Math.round((section.answered / section.questions.length) * 100) : 0
+                return (
+                  <button
+                    key={section.name}
+                    type="button"
+                    onClick={() => goTo(section.startIndex)}
+                    aria-current={active ? 'true' : undefined}
+                    className={cn(
+                      'min-w-[10.5rem] shrink-0 rounded-xl border px-3 py-2.5 text-left transition-all',
+                      active ? 'border-primary bg-primary-soft/70 shadow-sm' : 'border-line bg-surface hover:border-line-strong hover:bg-surface-2/50',
+                    )}
+                  >
+                    <span className="flex items-center justify-between gap-2">
+                      <span className={cn('truncate text-xs font-extrabold', active ? 'text-primary' : 'text-ink')}>{sIdx + 1}. {section.name}</span>
+                      <span className="shrink-0 rounded-md bg-surface px-1.5 py-0.5 text-[0.62rem] font-extrabold text-muted">{section.questions.length} Q</span>
+                    </span>
+                    <span className="mt-1 flex items-center justify-between gap-2 text-[0.65rem] font-semibold text-muted">
+                      <span>{section.answered} {t('answered', 'సమాధానాలు')}</span>
+                      <span>{section.marked} {t('marked', 'గుర్తులు')}</span>
+                      <span>{pct}%</span>
+                    </span>
+                    <ProgressBar value={pct} tone={pct === 100 ? 'success' : 'primary'} className="mt-1.5 h-1.5" />
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+
           <section className="card overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-2/40 px-4 py-3 sm:px-6">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="flex h-8 items-center rounded-lg bg-ink px-3 text-xs font-extrabold text-bg">Question {current.order} of {counts.total}</span>
-                <Badge tone="neutral">{current.subjectName}</Badge>
+                <Badge tone="primary">{currentSectionNumber}. {current.subjectName}</Badge>
                 {current.topicName && <Badge tone="neutral">{current.topicName}</Badge>}
-                <DifficultyBadge difficulty={current.difficulty} />
                 <Badge tone="neutral">{current.translatedQuestionText ? 'English + తెలుగు' : languageLabel(current.language)}</Badge>
               </div>
               <div className="flex items-center gap-2 text-xs font-bold">
@@ -566,6 +681,9 @@ export default function ExamPage() {
                 <Button variant={current.markedForReview ? 'primary' : 'secondary'} size="sm" onClick={toggleMark} disabled={finishing}>
                   <Flag size={14} /> {current.markedForReview ? 'Unmark review' : 'Mark for review'}
                 </Button>
+                <Button variant="ghost" size="sm" onClick={() => setReportOpen(true)} disabled={finishing}>
+                  <AlertTriangle size={14} /> Report question
+                </Button>
               </div>
               <div className="flex items-center gap-2">
                 <Button variant="secondary" size="sm" onClick={() => goTo(currentIndex - 1)} disabled={currentIndex === 0 || finishing}><ChevronLeft size={15} /> Previous</Button>
@@ -592,6 +710,19 @@ export default function ExamPage() {
       <Modal open={paletteOpen} onOpenChange={setPaletteOpen} title={attempt.testTitle} description="Tap a question number to jump to it." size="md">
         {palettePanel}
       </Modal>
+
+      {/* Report a question issue */}
+      {current && (
+        <IssueReportModal
+          open={reportOpen}
+          onOpenChange={setReportOpen}
+          attemptId={attemptId}
+          questionId={current.questionId}
+          questionRef={current.sourceRef || current.questionId}
+          mockTestNumber={mockTestNumberFromTitle(attempt.testTitle)}
+          mockTestTitle={attempt.testTitle}
+        />
+      )}
 
       {/* Submit confirmation */}
       <ConfirmDialog

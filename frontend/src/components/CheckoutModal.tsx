@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth'
 import { useToast } from './toast'
 import { Alert, Button, Field, Input, Modal } from './ui'
 import { accessLabel, cn, formatDate, inr } from '../lib/utils'
+import { PriceTag } from './Price'
 import type { CheckoutResponse, PaymentQuote, Purchase } from '../lib/types'
 
 declare global {
@@ -58,12 +59,12 @@ export function CheckoutModal({
     try {
       const { data } = await api.post<PaymentQuote>('/payments/quote', { courseId, couponCode: coupon || undefined })
       setQuote(data)
-      if (coupon) setAppliedCoupon(coupon)
+      if (coupon) setAppliedCoupon(coupon.toUpperCase())
       if (!data.canPurchase) setQuoteError(data.message || 'This course is not available for purchase right now.')
     } catch (err) {
       const info = getApiError(err)
       setQuoteError(info.message)
-      // Coupon errors should not wipe an existing valid quote.
+      // Voucher errors should not wipe an existing valid quote.
       if (!quote) setQuote(null)
     } finally {
       setLoadingQuote(false)
@@ -175,7 +176,13 @@ export function CheckoutModal({
       })
       rzp.open()
     } catch (err) {
-      setError(getApiError(err).message)
+      const info = getApiError(err)
+      setError(info.message)
+      if (appliedCoupon && ((info.code || '').startsWith('COUPON_') || info.code === 'INVALID_COUPON')) {
+        setAppliedCoupon('')
+        setQuoteError(info.message)
+        void fetchQuote()
+      }
       setPaying(false)
     }
   }
@@ -227,14 +234,28 @@ export function CheckoutModal({
                     )}
                   </div>
 
+                  <div className="rounded-2xl border border-line bg-primary-soft/30 p-4">
+                    <div className="flex flex-wrap items-end justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-[0.1em] text-muted">Offer price</p>
+                        <PriceTag price={quote.baseAmount} originalPrice={quote.originalPrice} size="md" className="mt-1" />
+                      </div>
+                      {quote.discountAmount > 0 && (
+                        <span className="rounded-lg bg-success-soft px-2.5 py-1 text-xs font-extrabold text-success">
+                          You save {inr(quote.discountAmount)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
                   <div>
-                    <label className="label" htmlFor="coupon">Coupon code</label>
+                    <label className="label" htmlFor="coupon">Apply voucher</label>
                     <div className="flex gap-2">
                       <Input
                         id="coupon"
                         value={couponInput}
                         onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                        placeholder="e.g. GROUP210"
+                        placeholder="Enter voucher code"
                         autoComplete="off"
                         aria-invalid={!!quoteError && !!appliedCoupon}
                       />
@@ -263,27 +284,32 @@ export function CheckoutModal({
                       )}
                     </div>
                     {quoteError ? (
-                      <p className="field-error">{quoteError}</p>
+                      <p className="field-error" role="alert">{quoteError}</p>
                     ) : appliedCoupon ? (
-                      <p className="field-hint text-success">Coupon {appliedCoupon} applied{quote.couponDescription ? ` — ${quote.couponDescription}` : ''}.</p>
+                      <p className="field-hint text-success">Voucher {appliedCoupon} applied{quote.couponDescription ? ` — ${quote.couponDescription}` : ''}.</p>
                     ) : (
-                      <p className="field-hint">Have a coupon? Apply it before you pay.</p>
+                      <p className="field-hint">Enter a valid voucher code above to see your discount.</p>
                     )}
                   </div>
 
                   <div className="space-y-2 rounded-2xl border border-line p-4 text-sm">
-                    <div className="flex justify-between text-muted">
-                      <span>Course fee</span>
-                      <span className="font-semibold text-ink">{inr(quote.baseAmount)}</span>
+                    <div className="flex justify-between gap-2 text-muted">
+                      <span>Course fee (offer price)</span>
+                      <span className="text-right font-semibold text-ink">
+                        {quote.originalPrice != null && quote.originalPrice > quote.baseAmount && (
+                          <span className="mr-2 font-semibold text-muted line-through decoration-danger/70">{inr(quote.originalPrice)}</span>
+                        )}
+                        {inr(quote.baseAmount)}
+                      </span>
                     </div>
                     {quote.discountAmount > 0 && (
-                      <div className="flex justify-between text-success">
-                        <span>Coupon discount{quote.couponCode ? ` (${quote.couponCode})` : ''}</span>
+                      <div className="flex justify-between gap-2 text-success">
+                        <span>Voucher discount{quote.couponCode ? ` (${quote.couponCode})` : ''}</span>
                         <span className="font-semibold">− {inr(quote.discountAmount)}</span>
                       </div>
                     )}
                     <div className="flex items-baseline justify-between border-t border-line pt-2.5">
-                      <span className="font-bold">Total payable</span>
+                      <span className="font-bold">Final payable amount</span>
                       <span className="font-display text-2xl font-semibold">{inr(quote.finalAmount)}</span>
                     </div>
                   </div>

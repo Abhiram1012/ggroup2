@@ -6,6 +6,7 @@ import { useAuth } from '../../lib/auth'
 import { accessLabel, formatDate, inr } from '../../lib/utils'
 import type { CourseDetail } from '../../lib/types'
 import { PublicFooter, PublicNav } from '../../components/PublicChrome'
+import { PriceTag } from '../../components/Price'
 import { Alert, Badge, Button, PageLoader } from '../../components/ui'
 
 export default function PublicCoursePage() {
@@ -160,11 +161,23 @@ export default function PublicCoursePage() {
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <div className="card overflow-hidden">
             <div className="bg-surface-2/60 px-6 pb-5 pt-6">
-              <p className="text-[0.7rem] font-bold uppercase tracking-[0.12em] text-muted">One-time payment</p>
-              <div className="mt-2 flex items-end gap-2">
-                <span className="font-display text-5xl font-semibold leading-none tracking-tight">{inr(course.price)}</span>
-                <span className="pb-1 text-sm text-muted">/ course</span>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[0.7rem] font-bold uppercase tracking-[0.12em] text-muted">One-time payment</p>
+                {course.originalPrice != null && course.originalPrice > course.price && (
+                  <span className="rounded-full bg-success-soft px-2.5 py-1 text-[0.68rem] font-extrabold text-success">
+                    {Math.round((1 - Number(course.price) / Number(course.originalPrice)) * 100)}% OFF
+                  </span>
+                )}
               </div>
+              <div className="mt-3">
+                <PriceTag price={course.price} originalPrice={course.originalPrice} size="xl" />
+                <span className="mt-1 block text-sm text-muted">/ course</span>
+              </div>
+              {course.originalPrice != null && course.originalPrice > course.price && (
+                <p className="mt-2 text-xs font-bold text-success">
+                  Offer price — save {inr(Number(course.originalPrice) - Number(course.price))} on this course.
+                </p>
+              )}
               <p className="mt-2 text-sm font-semibold text-ink-soft">{accessLabel(course.accessDays, course.lifetimeAccess)}</p>
             </div>
             <div className="space-y-4 p-6">

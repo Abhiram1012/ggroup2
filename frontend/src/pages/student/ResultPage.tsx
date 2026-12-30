@@ -25,17 +25,22 @@ import { useToast } from '../../components/toast'
 import type { BookmarkView, ExplanationView, ResultView, ReviewQuestion } from '../../lib/types'
 import { cn, formatDateTime, formatDuration, formatMs, num } from '../../lib/utils'
 import { AccuracyDonut, ChartFrame, SubjectBars, TimeByOutcome } from '../../components/Charts'
-import { Alert, Badge, Button, DifficultyBadge, Field, MarkdownLite, Modal, PageLoader, ProgressBar, StatCard, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from '../../components/ui'
+import { Alert, Badge, Button, Field, MarkdownLite, Modal, PageLoader, ProgressBar, StatCard, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from '../../components/ui'
+import { IssueReportModal, mockTestNumberFromTitle } from '../../components/IssueReportModal'
 
 type Filter = 'all' | 'correct' | 'incorrect' | 'unanswered'
 
 function ReviewCard({
   q,
+  attemptId,
+  mockTestTitle,
   bookmarked,
   onToggleBookmark,
   bookmarkPending,
 }: {
   q: ReviewQuestion
+  attemptId: string
+  mockTestTitle: string
   bookmarked: boolean
   onToggleBookmark: () => void
   bookmarkPending: boolean
@@ -47,6 +52,7 @@ function ReviewCard({
   const [aiError, setAiError] = useState('')
   const [reportOpen, setReportOpen] = useState(false)
   const [reportReason, setReportReason] = useState('')
+  const [questionReportOpen, setQuestionReportOpen] = useState(false)
 
   const aiMutation = useMutation({
     mutationFn: async (lang: 'en' | 'te') => (await api.get<ExplanationView>(`/ai/questions/${q.questionId}/explanation`, { params: { language: lang } })).data,
@@ -80,8 +86,8 @@ function ReviewCard({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="neutral">{q.subjectName}{q.topicName ? ` · ${q.topicName}` : ''}</Badge>
-          <DifficultyBadge difficulty={q.difficulty} />
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted"><Clock3 size={13} /> {formatMs(q.timeSpentMs)}</span>
+          <Button variant="ghost" size="sm" onClick={() => setQuestionReportOpen(true)}><Flag size={13} /> Report question</Button>
           <button
             className={cn('btn btn-ghost btn-icon', bookmarked && 'text-primary')}
             onClick={onToggleBookmark}
@@ -228,6 +234,16 @@ function ReviewCard({
           </div>
         )}
       </div>
+
+      <IssueReportModal
+        open={questionReportOpen}
+        onOpenChange={setQuestionReportOpen}
+        attemptId={attemptId}
+        questionId={q.questionId}
+        questionRef={q.sourceRef || q.questionId}
+        mockTestNumber={mockTestNumberFromTitle(mockTestTitle)}
+        mockTestTitle={mockTestTitle}
+      />
 
       <Modal
         open={reportOpen}
@@ -388,6 +404,8 @@ export default function ResultPage() {
                 <ReviewCard
                   key={q.questionId}
                   q={q}
+                  attemptId={attemptId}
+                  mockTestTitle={r.testTitle}
                   bookmarked={bookmarkedIds.has(q.questionId)}
                   bookmarkPending={bookmarkMutation.isPending && bookmarkMutation.variables?.questionId === q.questionId}
                   onToggleBookmark={() => bookmarkMutation.mutate({ questionId: q.questionId, saved: bookmarkedIds.has(q.questionId) })}

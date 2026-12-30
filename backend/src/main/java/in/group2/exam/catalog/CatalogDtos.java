@@ -29,7 +29,7 @@ public final class CatalogDtos {
 
     public record CourseCard(
             UUID id, UUID examinationId, String examName, String examCode, String code, String slug, String name,
-            String level, String summary, String description, BigDecimal price, String currency, int accessDays,
+            String level, String summary, String description, BigDecimal price, BigDecimal originalPrice, String currency, int accessDays,
             boolean lifetimeAccess, boolean purchaseEnabled, boolean published, boolean featured, String badge,
             List<String> highlights, int sortOrder, long subjectCount, long testCount, Instant createdAt
     ) {

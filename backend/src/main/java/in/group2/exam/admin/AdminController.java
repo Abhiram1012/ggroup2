@@ -106,7 +106,7 @@ public class AdminController {
     // ---------- subjects and topics ----------
 
     @GetMapping("/subjects")
-    @PreAuthorize("hasAnyAuthority('EXAM_MANAGE', 'QUESTION_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('EXAM_MANAGE', 'QUESTION_MANAGE', 'TEST_MANAGE')")
     public List<Subject> subjects(@RequestParam UUID courseId) {
         return contentService.listSubjects(courseId);
     }
@@ -131,7 +131,7 @@ public class AdminController {
     }
 
     @GetMapping("/topics")
-    @PreAuthorize("hasAnyAuthority('EXAM_MANAGE', 'QUESTION_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('EXAM_MANAGE', 'QUESTION_MANAGE', 'TEST_MANAGE')")
     public List<Topic> topics(@RequestParam UUID subjectId) {
         return contentService.listTopics(subjectId);
     }
@@ -229,8 +229,16 @@ public class AdminController {
                                              @RequestParam(required = false) QuestionStatus status,
                                              @RequestParam(required = false) String language,
                                              @RequestParam(required = false) String q,
-                                             @RequestParam(required = false) String difficulty) {
-        return contentService.listQuestions(subjectId, courseId, topicId, status, language, q, difficulty);
+                                             @RequestParam(required = false) String difficulty,
+                                             @RequestParam(required = false) UUID examinationId,
+                                             @RequestParam(required = false) UUID mockTestId) {
+        return contentService.listQuestions(subjectId, courseId, topicId, status, language, q, difficulty, examinationId, mockTestId);
+    }
+
+    @GetMapping("/questions/{id}/history")
+    @PreAuthorize("hasAnyAuthority('QUESTION_MANAGE', 'TEST_MANAGE')")
+    public List<QuestionVersionView> questionHistory(@PathVariable UUID id) {
+        return contentService.questionHistory(id);
     }
 
     @GetMapping("/questions/{id}")

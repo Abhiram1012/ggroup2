@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Archive,
@@ -16,7 +17,7 @@ import {
 import { api, downloadFile, getApiError } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { useToast } from '../../components/toast'
-import type { AdminCourse, AdminQuestion, ImportBatch, ImportRow, TestCard } from '../../lib/types'
+import type { AdminCourse, AdminQuestion, ImportBatch, ImportRow, QuestionVersionView, TestCard } from '../../lib/types'
 import { cn, formatDateTime, num, prettyKey } from '../../lib/utils'
 import { Alert, Badge, Button, ConfirmDialog, DifficultyBadge, EmptyState, Field, Input, Modal, PageHeader, PageLoader, Select, StatusBadge, Switch, Textarea } from '../../components/ui'
 
@@ -343,7 +344,11 @@ function ImportModal({ open, onOpenChange, courses, onDone }: { open: boolean; o
                     <td className="max-w-md align-top">
                       <p className="text-xs font-semibold leading-relaxed">{r.questionText || <em className="text-muted">Empty</em>}</p>
                       {r.translatedQuestionText && <p className="mt-1 line-clamp-2 font-telugu text-xs text-muted">{r.translatedQuestionText}</p>}
-                      {r.section && <p className="mt-1 text-[0.65rem] font-bold uppercase tracking-wide text-primary">{r.section} · {r.topic || 'General'}</p>}
+                      <p className={cn('mt-1 text-[0.65rem] font-bold uppercase tracking-wide', r.subjectId ? 'text-primary' : 'text-danger')}>
+                        {r.subjectId ? (subjectsQuery.data?.find((s) => s.id === r.subjectId)?.name || 'Selected subject') : (r.section ? `Unresolved section: ${r.section}` : 'No subject selected')}
+                        {' · '}{r.topic || 'General'}
+                        {r.section && <span className="text-muted"> · section {r.section}</span>}
+                      </p>
                       {r.errors?.length > 0 && <p className="mt-1 text-[0.7rem] font-semibold text-danger">{r.errors.join(' · ')}</p>}
                       {r.duplicate && <p className="mt-1 text-[0.7rem] font-semibold text-warning">Duplicate of an existing question or earlier row.</p>}
                     </td>
@@ -378,6 +383,20 @@ function ImportModal({ open, onOpenChange, courses, onDone }: { open: boolean; o
             <div className="space-y-4">
               {rowError && <Alert tone="danger">{rowError}</Alert>}
               <div className="grid gap-4 sm:grid-cols-3">
+                <Field label="Subject" htmlFor="ir-subject" required hint="Pick a subject, or leave auto-detect to resolve from the section code.">
+                  <Select id="ir-subject" value={rowDraft.subjectId || ''} onChange={(e) => setRowDraft({ ...rowDraft, subjectId: e.target.value })}>
+                    <option value="">Auto-detect from section code</option>
+                    {(subjectsQuery.data || []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </Select>
+                </Field>
+                <Field label="Section / subject code" htmlFor="ir-section" hint="Supported: IH, GEO, SOC, IS, CA, MA, GS, Polity, Economy and subject names.">
+                  <Input id="ir-section" value={rowDraft.section || ''} onChange={(e) => setRowDraft({ ...rowDraft, section: e.target.value })} maxLength={80} placeholder="e.g. IS or Indian Society" />
+                </Field>
+                <Field label="Topic" htmlFor="ir-topic" hint="Saved as the question topic; a new topic is created if needed.">
+                  <Input id="ir-topic" value={rowDraft.topic || ''} onChange={(e) => setRowDraft({ ...rowDraft, topic: e.target.value })} maxLength={160} placeholder="e.g. Social Policy" />
+                </Field>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Language" htmlFor="ir-lang">
                   <Select id="ir-lang" value={rowDraft.language || 'en'} onChange={(e) => setRowDraft({ ...rowDraft, language: e.target.value })}>
                     <option value="en">English</option><option value="te">Telugu</option>
@@ -387,9 +406,6 @@ function ImportModal({ open, onOpenChange, courses, onDone }: { open: boolean; o
                   <Select id="ir-diff" value={(rowDraft.difficulty || 'MEDIUM').toUpperCase()} onChange={(e) => setRowDraft({ ...rowDraft, difficulty: e.target.value })}>
                     <option value="EASY">Easy</option><option value="MEDIUM">Medium</option><option value="HARD">Hard</option>
                   </Select>
-                </Field>
-                <Field label="Topic" htmlFor="ir-topic">
-                  <Input id="ir-topic" value={rowDraft.topic || ''} onChange={(e) => setRowDraft({ ...rowDraft, topic: e.target.value })} maxLength={160} />
                 </Field>
               </div>
               <Field label="Question text" htmlFor="ir-text" required>
@@ -432,8 +448,15 @@ export default function AdminQuestionsPage() {
   const canManage = can('QUESTION_MANAGE')
   const canView = canManage || can('TEST_MANAGE')
 
+  const [searchParams, setSearchParams] = useSearchParams()
+  const focusId = searchParams.get('focus') || ''
+  const focusHandled = useRef('')
+
+  const [filterExam, setFilterExam] = useState('')
   const [filterCourse, setFilterCourse] = useState('')
+  const [filterMockTest, setFilterMockTest] = useState('')
   const [filterSubject, setFilterSubject] = useState('')
+  const [filterTopic, setFilterTopic] = useState('')
   const [filterLanguage, setFilterLanguage] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
   const [filterDifficulty, setFilterDifficulty] = useState('')
@@ -447,11 +470,21 @@ export default function AdminQuestionsPage() {
   const [archiveTarget, setArchiveTarget] = useState<AdminQuestion | null>(null)
   const [importOpen, setImportOpen] = useState(false)
 
-  const coursesQuery = useQuery({ queryKey: ['admin-courses'], queryFn: async () => (await api.get<AdminCourse[]>('/admin/courses')).data })
+  const coursesQuery = useQuery({ queryKey: ['admin-courses'], queryFn: async () => (await api.get<AdminCourse[]>('/admin/courses')).data, enabled: canView })
+  const filterTestsQuery = useQuery({
+    queryKey: ['admin-mock-tests', filterCourse],
+    queryFn: async () => (await api.get<TestCard[]>('/admin/mock-tests', { params: filterCourse ? { courseId: filterCourse } : {} })).data,
+    enabled: canView,
+  })
   const filterSubjectsQuery = useQuery({
     queryKey: ['admin-subjects', filterCourse],
     queryFn: async () => (await api.get<SubjectLite[]>('/admin/subjects', { params: { courseId: filterCourse } })).data,
     enabled: !!filterCourse,
+  })
+  const filterTopicsQuery = useQuery({
+    queryKey: ['admin-topics', filterSubject],
+    queryFn: async () => (await api.get<TopicLite[]>('/admin/topics', { params: { subjectId: filterSubject } })).data,
+    enabled: !!filterSubject,
   })
   const editorSubjectsQuery = useQuery({
     queryKey: ['admin-subjects', draft.courseId],
@@ -465,14 +498,21 @@ export default function AdminQuestionsPage() {
   })
 
   const questionsQuery = useQuery({
-    queryKey: ['admin-questions', filterCourse, filterSubject, filterLanguage, filterStatus, filterDifficulty, searchQuery],
+    queryKey: ['admin-questions', filterExam, filterCourse, filterMockTest, filterSubject, filterTopic, filterLanguage, filterStatus, filterDifficulty, searchQuery],
     queryFn: async () => (await api.get<AdminQuestion[]>('/admin/questions', {
       params: {
-        courseId: filterCourse || undefined, subjectId: filterSubject || undefined, language: filterLanguage || undefined,
+        examinationId: filterExam || undefined, courseId: filterCourse || undefined, mockTestId: filterMockTest || undefined,
+        subjectId: filterSubject || undefined, topicId: filterTopic || undefined, language: filterLanguage || undefined,
         status: filterStatus || undefined, difficulty: filterDifficulty || undefined, q: searchQuery || undefined,
       },
     })).data,
     enabled: canView,
+  })
+
+  const historyQuery = useQuery({
+    queryKey: ['question-history', editing?.id],
+    queryFn: async () => (await api.get<QuestionVersionView[]>(`/admin/questions/${editing!.id}/history`)).data,
+    enabled: editorOpen && !!editing,
   })
 
   const saveMutation = useMutation({
@@ -524,6 +564,27 @@ export default function AdminQuestionsPage() {
     setEditorError('')
     setEditorOpen(true)
   }
+  const closeEditor = (open: boolean) => {
+    if (!open && saveMutation.isPending) return
+    setEditorOpen(open)
+    if (!open && focusId) {
+      const next = new URLSearchParams(searchParams)
+      next.delete('focus')
+      setSearchParams(next, { replace: true })
+    }
+  }
+
+  // Open the reported question directly when coming from the issues dashboard.
+  useEffect(() => {
+    if (!focusId || focusHandled.current === focusId || !canView) return
+    focusHandled.current = focusId
+    api.get<AdminQuestion>(`/admin/questions/${focusId}`)
+      .then(({ data }) => openEdit(data))
+      .catch((err) => {
+        focusHandled.current = ''
+        toast.error('Could not open reported question', getApiError(err).message)
+      })
+  }, [focusId, canView])
 
   const setOption = (idx: number, patch: Partial<OptionDraft>) => {
     setDraft((d) => ({ ...d, options: d.options.map((o, i) => (i === idx ? { ...o, ...patch } : o)) }))
@@ -556,10 +617,23 @@ export default function AdminQuestionsPage() {
 
   const courses = coursesQuery.data || []
   const questions = questionsQuery.data || []
+  const filterTests = filterTestsQuery.data || []
   const filterSubjects = filterSubjectsQuery.data || []
+  const filterTopics = filterTopicsQuery.data || []
   const editorSubjects = editorSubjectsQuery.data || []
   const editorTopics = editorTopicsQuery.data || []
+  const examOptions = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const c of courses) if (c.examinationId) map.set(c.examinationId, c.examName || 'Examination')
+    return [...map.entries()]
+  }, [courses])
+  const examCourses = filterExam ? courses.filter((c) => c.examinationId === filterExam) : courses
   const duplicateWarnings = useMemo(() => questions.filter((q) => q.duplicateHashExists).length, [questions])
+  const hasActiveFilters = !!(filterExam || filterCourse || filterMockTest || filterSubject || filterTopic || filterLanguage || filterStatus || filterDifficulty || searchQuery || searchInput)
+  const clearAllFilters = () => {
+    setFilterExam(''); setFilterCourse(''); setFilterMockTest(''); setFilterSubject(''); setFilterTopic('')
+    setFilterLanguage(''); setFilterStatus(''); setFilterDifficulty(''); setSearchInput(''); setSearchQuery('')
+  }
 
   return (
     <div>
@@ -585,30 +659,57 @@ export default function AdminQuestionsPage() {
           <div className="card mb-5 space-y-4 p-4">
             <form className="flex flex-col gap-3 lg:flex-row lg:items-end" onSubmit={(e) => { e.preventDefault(); setSearchQuery(searchInput.trim()) }}>
               <div className="min-w-0 flex-1">
-                <label className="label" htmlFor="q-search">Search question text</label>
+                <label className="label" htmlFor="q-search">Search question text or question ID</label>
                 <div className="relative">
                   <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-                  <Input id="q-search" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Search by words in the question…" className="pl-9" />
+                  <Input id="q-search" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Search text, source question ID or UUID…" className="pl-9" />
                 </div>
               </div>
               <div className="flex gap-2">
                 <Button type="submit" variant="secondary">Search</Button>
-                {(searchQuery || searchInput) && (
-                  <Button type="button" variant="ghost" onClick={() => { setSearchInput(''); setSearchQuery('') }}><X size={14} /> Clear</Button>
+                {hasActiveFilters && (
+                  <Button type="button" variant="ghost" onClick={clearAllFilters}><X size={14} /> Clear all</Button>
                 )}
               </div>
             </form>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Examination type" htmlFor="f-exam">
+                <Select id="f-exam" value={filterExam} onChange={(e) => {
+                  setFilterExam(e.target.value); setFilterCourse(''); setFilterMockTest(''); setFilterSubject(''); setFilterTopic('')
+                }}>
+                  <option value="">All examinations</option>
+                  {examOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                </Select>
+              </Field>
               <Field label="Course" htmlFor="f-course">
-                <Select id="f-course" value={filterCourse} onChange={(e) => { setFilterCourse(e.target.value); setFilterSubject('') }}>
+                <Select id="f-course" value={filterCourse} onChange={(e) => {
+                  setFilterCourse(e.target.value); setFilterMockTest(''); setFilterSubject(''); setFilterTopic('')
+                }}>
                   <option value="">All courses</option>
-                  {courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {examCourses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </Select>
+              </Field>
+              <Field label="Mock test number" htmlFor="f-mock">
+                <Select id="f-mock" value={filterMockTest} onChange={(e) => {
+                  const id = e.target.value
+                  setFilterMockTest(id); setFilterSubject(''); setFilterTopic('')
+                  const test = filterTests.find((t) => t.id === id)
+                  if (test?.courseId && !filterCourse) setFilterCourse(test.courseId)
+                }}>
+                  <option value="">{filterCourse ? 'All mock tests' : 'All mock tests (all courses)'}</option>
+                  {filterTests.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
                 </Select>
               </Field>
               <Field label="Subject" htmlFor="f-subject">
-                <Select id="f-subject" value={filterSubject} onChange={(e) => setFilterSubject(e.target.value)} disabled={!filterCourse}>
+                <Select id="f-subject" value={filterSubject} onChange={(e) => { setFilterSubject(e.target.value); setFilterTopic('') }} disabled={!filterCourse}>
                   <option value="">{filterCourse ? 'All subjects' : 'Choose a course first'}</option>
                   {filterSubjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </Select>
+              </Field>
+              <Field label="Topic" htmlFor="f-topic">
+                <Select id="f-topic" value={filterTopic} onChange={(e) => setFilterTopic(e.target.value)} disabled={!filterSubject}>
+                  <option value="">{filterSubject ? 'All topics' : 'Choose a subject first'}</option>
+                  {filterTopics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </Select>
               </Field>
               <Field label="Language" htmlFor="f-lang">
@@ -686,14 +787,14 @@ export default function AdminQuestionsPage() {
       {/* -------- Editor modal -------- */}
       <Modal
         open={editorOpen}
-        onOpenChange={(v) => !saveMutation.isPending && setEditorOpen(v)}
+        onOpenChange={closeEditor}
         title={editing ? 'Edit question' : 'New question'}
         description="The correct option and marks are fixed for scoring. Editing creates a new version; students' submitted results do not change."
         size="xl"
         footer={
           <>
             {editing && <span className="mr-auto text-xs font-semibold text-muted">Version {editing.currentVersion} → {editing.currentVersion + 1} on save</span>}
-            <Button variant="secondary" onClick={() => setEditorOpen(false)} disabled={saveMutation.isPending}>Cancel</Button>
+            <Button variant="secondary" onClick={() => closeEditor(false)} disabled={saveMutation.isPending}>Cancel</Button>
             <Button loading={saveMutation.isPending} onClick={submit}>{editing ? 'Save new version' : 'Create question'}</Button>
           </>
         }
@@ -782,6 +883,41 @@ export default function AdminQuestionsPage() {
           <Field label="Curated explanation" htmlFor="eq-exp" hint="Shown to students in answer review. Optional — AI explanations can supplement it.">
             <Textarea id="eq-exp" rows={4} value={draft.explanation} onChange={(e) => setDraft({ ...draft, explanation: e.target.value })} maxLength={12000} className={cn((draft.language === 'te' || /[\u0C00-\u0C7F]/.test(draft.explanation)) && 'font-telugu')} />
           </Field>
+
+          {editing && (
+            <details className="rounded-2xl border border-line bg-surface-2/40 p-4" open>
+              <summary className="cursor-pointer text-sm font-bold text-ink">Edit history ({historyQuery.data?.length ?? 0} saved version{(historyQuery.data?.length ?? 0) === 1 ? '' : 's'})</summary>
+              <div className="mt-3 space-y-3">
+                {historyQuery.isLoading ? (
+                  <p className="text-xs text-muted">Loading edit history…</p>
+                ) : historyQuery.isError ? (
+                  <p className="text-xs font-semibold text-danger">{getApiError(historyQuery.error).message}</p>
+                ) : (historyQuery.data || []).length === 0 ? (
+                  <p className="text-xs text-muted">No previous versions are recorded yet. This save will create version {editing.currentVersion + 1}.</p>
+                ) : (
+                  [...(historyQuery.data || [])].sort((a, b) => a.versionNo - b.versionNo).map((v) => {
+                    const s = v.snapshot || {}
+                    const options = s.options || []
+                    const correct = options.filter((o) => o.correct).map((o) => o.key).join(', ') || '—'
+                    return (
+                      <div key={v.id} className="rounded-xl border border-line bg-surface p-3 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-ink">Version {v.versionNo}</span>
+                          <span className="text-muted">{formatDateTime(v.createdAt)}{v.changedByName || v.changedBy ? ` · ${v.changedByName || v.changedBy}` : ''}</span>
+                        </div>
+                        <p className="mt-1.5 line-clamp-2 font-semibold leading-relaxed text-ink-soft">{s.questionText || '—'}</p>
+                        <p className="mt-1 text-muted">Answer key: <strong className="text-success">{correct}</strong>{s.difficulty ? ` · ${s.difficulty}` : ''}{s.language ? ` · ${s.language}` : ''}</p>
+                        {options.length > 0 && (
+                          <p className="mt-1 text-muted">{options.map((o) => `${o.key}: ${o.text}`).join(' | ')}</p>
+                        )}
+                        {s.explanation && <p className="mt-1 line-clamp-2 text-muted">Explanation: {s.explanation}</p>}
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+            </details>
+          )}
         </div>
       </Modal>
 

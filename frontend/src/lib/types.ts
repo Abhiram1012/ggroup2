@@ -58,6 +58,7 @@ export interface CourseCard {
   summary?: string
   description?: string
   price: number
+  originalPrice?: number
   currency: string
   accessDays: number
   lifetimeAccess: boolean
@@ -318,6 +319,7 @@ export interface PaymentQuote {
   courseId: string
   courseTitle: string
   baseAmount: number
+  originalPrice?: number
   discountAmount: number
   finalAmount: number
   currency: string
@@ -612,6 +614,8 @@ export interface AdminQuestion {
   subjectName: string
   courseId?: string
   courseName?: string
+  examinationId?: string
+  examName?: string
   topicId?: string
   topicName?: string
   language: string
@@ -643,11 +647,55 @@ export interface Coupon {
   courseName?: string
   maxUses: number
   usedCount: number
+  remainingUses?: number
   perUserLimit: number
   validFrom: string
   validUntil?: string
   active: boolean
   createdAt: string
+}
+
+export interface QuestionVersionView {
+  id: number
+  versionNo: number
+  changedBy?: string
+  changedByName?: string
+  createdAt: string
+  snapshot: {
+    questionText?: string
+    options?: { key: string; text: string; correct?: boolean }[]
+    difficulty?: string
+    language?: string
+    explanation?: string
+    subjectId?: string
+    topicId?: string
+    [key: string]: unknown
+  }
+}
+
+export interface QuestionIssue {
+  id: string
+  referenceId: string
+  userId: string
+  studentName: string
+  studentEmail: string
+  courseId?: string
+  courseName?: string
+  attemptId?: string
+  mockTestId?: string
+  mockTestTitle?: string
+  mockTestNumber: string
+  questionId: string
+  questionRef: string
+  questionText?: string
+  issueCategory: string
+  description: string
+  status: 'OPEN' | 'UNDER_REVIEW' | 'RESOLVED' | 'REJECTED'
+  resolutionNote?: string
+  resolvedAt?: string
+  resolvedBy?: string
+  createdAt: string
+  updatedAt: string
 }
 
 export interface AdminUser {

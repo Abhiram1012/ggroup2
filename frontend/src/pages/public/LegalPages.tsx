@@ -46,6 +46,25 @@ export function PrivacyPage() {
   )
 }
 
+export function DisclaimerPage() {
+  const { name, setting } = useBranding()
+  return (
+    <LegalShell title="Disclaimer" updated="30 December 2026">
+      <p>{name} is an independent exam-preparation platform for APPSC Group 2 aspirants. It is not affiliated with, endorsed by, or connected to the Andhra Pradesh Public Service Commission (APPSC) or any government body.</p>
+      <h2>Practice content</h2>
+      <p>All mock tests, questions, answer keys and explanations are prepared for practice only. They are not official question papers and do not guarantee selection, rank or any examination outcome. Always refer to the official APPSC notification and standard textbooks for the final syllabus, pattern and answer key.</p>
+      <h2>Accuracy of questions</h2>
+      <p>We work to keep every question, option, answer key and explanation accurate. If you find an error, use the <strong>Report question</strong> option during the test or answer review. Our exam team reviews every report and updates the question bank where needed.</p>
+      <h2>AI-generated content</h2>
+      <p>AI explanations and tutor replies are labelled as AI-generated, may occasionally be incomplete or incorrect, and never change the official answer key or your score. Cross-check AI content with standard reference material.</p>
+      <h2>Third-party names and marks</h2>
+      <p>Examination names, logos and trademarks mentioned on this platform belong to their respective owners and are used only to describe the preparation material. Payment processing, hosting and communication providers are independent third parties.</p>
+      <h2>Acceptance</h2>
+      <p>By using {name}, you accept this disclaimer in addition to our <Link className="link" to="/terms">Terms of use</Link> and <Link className="link" to="/privacy">Privacy policy</Link>. Questions about this disclaimer can be sent to <a className="link" href={`mailto:${setting('brand.supportEmail', 'support@group2.in')}`}>{setting('brand.supportEmail', 'support@group2.in')}</a>.</p>
+    </LegalShell>
+  )
+}
+
 export function TermsPage() {
   const { name } = useBranding()
   return (
@@ -55,8 +74,8 @@ export function TermsPage() {
       <p>You must provide accurate details and keep your login credentials private. Accounts are for individual use. Sharing access or reselling content is not permitted and may lead to suspension.</p>
       <h2>Course access and payments</h2>
       <ul className="list-disc space-y-1.5 pl-5">
-        <li>Prices are shown per course before checkout. The default price is ₹500 per course unless a different price is displayed on the course page.</li>
-        <li>Unless stated otherwise, a purchase grants access to that single course for the duration shown at checkout (default six months from payment confirmation).</li>
+        <li>Prices are shown per course before checkout. Current offer prices (₹499 for a single course and ₹799 for the combined Prelims + Mains course) are displayed on the course page and confirmed at checkout. The original list price is shown struck through for comparison.</li>
+        <li>Unless stated otherwise, a purchase grants access to that single course for one full year (365 days) from payment confirmation, or the duration shown at checkout.</li>
         <li>Renewing an active course extends access from the current expiry date. Access to one course does not grant access to any other course.</li>
         <li>Payments are processed by our payment gateway. Access is activated only after server-side verification of payment.</li>
         <li>Coupons are subject to their stated validity, usage limits and conditions, and cannot be exchanged for cash.</li>

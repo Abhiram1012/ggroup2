@@ -16,6 +16,15 @@ Mock 09 keeps the supplied order across five sections: Indian History, Geography
 - `group2_prelims_mock10_source.csv` — English questions used for Mock 10.
 - `../backend/src/main/resources/seed-data/` — copies loaded by the backend seeder.
 
+## Workbook corrections (30 December 2026)
+
+All ten review workbooks in `original-question-papers.zip` were audited and corrected. The original zip remains in Git history (`git show 3cd97cf:seed-data/original-question-papers.zip`).
+
+- **Missing logo:** every `Summary` sheet had no embedded logo. The correct `group2.in` logo (the same asset used at `frontend/public/group2-logo.jpg`) is now embedded at `H1` with proportional sizing (64 px height) and the title row height adjusted so text and logo do not overlap.
+- **Mock 10 missing columns:** `group2_prelims_mock10_review.xlsx` and `group2_prelims_mock10_import.csv` were missing `source_reference`, `year_tag`, `month_tag`, `writer` and `reviewer`. They are added in the standard position before `status` (blank values, matching the other nine papers). The Mock 10 `Summary` formulas now count `sme_verdict` from column `Z` instead of `U`.
+- **Verified clean:** all ten workbooks and CSVs have 150 unique question IDs, 30 questions in each section (`IH`, `GEO`, `SOC`, `CA`, `MA`), no duplicate question text, valid answer keys (A–D) and a non-blank English explanation for every question. No question content or answer key was changed.
+- **Copies:** corrected Mock 09 review workbook, Mock 10 review workbook and Mock 10 import CSV are also available directly under `seed-data/`.
+
 ## Student access
 
 Open **APPSC Group 2 — Prelims**, then choose a paper under **Mock tests**. Mock 09 has separate **Start in English** and **Start in తెలుగు** actions. Mock 10 is currently English-only.

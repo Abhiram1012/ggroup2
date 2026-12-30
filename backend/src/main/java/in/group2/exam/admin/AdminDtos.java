@@ -45,6 +45,7 @@ public final class AdminDtos {
             @Size(max = 300) String summary,
             @Size(max = 5000) String description,
             @NotNull @DecimalMin("0.00") @DecimalMax("1000000.00") BigDecimal price,
+            @DecimalMin("0.00") @DecimalMax("1000000.00") BigDecimal originalPrice,
             @Min(1) @Max(3650) int accessDays,
             boolean lifetimeAccess,
             boolean purchaseEnabled,
@@ -123,6 +124,7 @@ public final class AdminDtos {
 
     public record QuestionAdminView(
             UUID id, UUID questionGroupId, UUID subjectId, String subjectName, UUID courseId, String courseName,
+            UUID examinationId, String examName,
             UUID topicId, String topicName, String language, String questionText, String questionImageUrl,
             Difficulty difficulty, BigDecimal marks, BigDecimal negativeMarks, String sourceRef, String explanation,
             QuestionStatus status, int currentVersion, String contentHash, List<OptionRequest> options,
@@ -137,7 +139,7 @@ public final class AdminDtos {
             @NotNull @DecimalMin("0.01") BigDecimal discountValue,
             @DecimalMin("0.01") BigDecimal maxDiscount,
             UUID courseId,
-            @Min(0) int maxUses,
+            @Min(0) Integer maxUses,
             @Min(1) @Max(100) int perUserLimit,
             Instant validFrom,
             Instant validUntil,
@@ -147,8 +149,13 @@ public final class AdminDtos {
 
     public record CouponView(
             UUID id, String code, String description, String discountType, BigDecimal discountValue, BigDecimal maxDiscount,
-            UUID courseId, String courseName, int maxUses, int usedCount, int perUserLimit, Instant validFrom,
+            UUID courseId, String courseName, int maxUses, int usedCount, int remainingUses, int perUserLimit, Instant validFrom,
             Instant validUntil, boolean active, Instant createdAt
+    ) {
+    }
+
+    public record QuestionVersionView(
+            Long id, int versionNo, UUID changedBy, String changedByName, Instant createdAt, Map<String, Object> snapshot
     ) {
     }
 

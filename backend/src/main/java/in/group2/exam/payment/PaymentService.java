@@ -67,19 +67,21 @@ public class PaymentService {
         if (couponCode == null || couponCode.isBlank()) return new Pricing(base, BigDecimal.ZERO.setScale(2), base, null);
         String code = couponCode.trim().toUpperCase();
         Optional<Coupon> found = lockCoupon ? couponRepository.findByCodeForUpdate(code) : couponRepository.findByCodeIgnoreCase(code);
-        Coupon coupon = found.orElseThrow(() -> ApiException.badRequest("INVALID_COUPON", "This coupon code is not valid."));
+        Coupon coupon = found.orElseThrow(() -> ApiException.badRequest("INVALID_COUPON", "This voucher code is not valid. Check the code and try again."));
         Instant now = Instant.now();
-        if (!coupon.isActive()) throw ApiException.badRequest("INVALID_COUPON", "This coupon is not active.");
-        if (coupon.getValidFrom().isAfter(now)) throw ApiException.badRequest("INVALID_COUPON", "This coupon is not active yet.");
-        if (coupon.getValidUntil() != null && coupon.getValidUntil().isBefore(now)) throw ApiException.badRequest("COUPON_EXPIRED", "This coupon has expired.");
+        if (coupon.getValidUntil() != null && coupon.getValidUntil().isBefore(now)) {
+            throw ApiException.badRequest("COUPON_EXPIRED", "This voucher has expired (Voucher Expired).");
+        }
+        if (!coupon.isActive()) throw ApiException.badRequest("INVALID_COUPON", "This voucher is disabled and cannot be used.");
+        if (coupon.getValidFrom().isAfter(now)) throw ApiException.badRequest("INVALID_COUPON", "This voucher is not active yet.");
         if (coupon.getCourseId() != null && !coupon.getCourseId().equals(course.getId())) {
-            throw ApiException.badRequest("COUPON_NOT_APPLICABLE", "This coupon is not valid for the selected course.");
+            throw ApiException.badRequest("COUPON_NOT_APPLICABLE", "This voucher is not valid for the selected course.");
         }
         if (coupon.getMaxUses() > 0 && coupon.getUsedCount() >= coupon.getMaxUses()) {
-            throw ApiException.badRequest("COUPON_EXHAUSTED", "This coupon has reached its usage limit.");
+            throw ApiException.badRequest("COUPON_EXHAUSTED", "Offer Closed — this voucher has reached its redemption limit.");
         }
         if (redemptionRepository.countByCouponIdAndUserId(coupon.getId(), userId) >= coupon.getPerUserLimit()) {
-            throw ApiException.badRequest("COUPON_LIMIT_REACHED", "You have already used this coupon the maximum number of times.");
+            throw ApiException.badRequest("COUPON_LIMIT_REACHED", "You have already used this voucher the maximum number of times.");
         }
         BigDecimal discount;
         if (coupon.getDiscountType() == DiscountType.PERCENT) {
@@ -99,12 +101,12 @@ public class PaymentService {
         boolean renewal = existing != null;
         Instant currentExpiry = existing != null && existing.isActive() && existing.getRevokedAt() == null ? existing.getExpiresAt() : null;
         if (!course.isPurchaseEnabled()) {
-            return new QuoteResponse(course.getId(), course.getName(), course.getPrice(), BigDecimal.ZERO, course.getPrice(), course.getCurrency(),
+            return new QuoteResponse(course.getId(), course.getName(), course.getPrice(), course.getOriginalPrice(), BigDecimal.ZERO, course.getPrice(), course.getCurrency(),
                     course.getAccessDays(), course.isLifetimeAccess(), null, null, renewal, currentExpiry, false,
                     "Purchases for this course are currently closed. Please check back later.");
         }
         Pricing pricing = price(course, request.couponCode(), userId, false);
-        return new QuoteResponse(course.getId(), course.getName(), pricing.base(), pricing.discount(), pricing.finalAmount(), course.getCurrency(),
+        return new QuoteResponse(course.getId(), course.getName(), pricing.base(), course.getOriginalPrice(), pricing.discount(), pricing.finalAmount(), course.getCurrency(),
                 course.getAccessDays(), course.isLifetimeAccess(), pricing.coupon() == null ? null : pricing.coupon().getCode(),
                 pricing.coupon() == null ? null : pricing.coupon().getDescription(), renewal, currentExpiry, true, null);
     }

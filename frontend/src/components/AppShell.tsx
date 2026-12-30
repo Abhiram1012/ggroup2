@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
+  AlertTriangle,
   Bell,
   Bookmark,
   BookOpen,
@@ -27,32 +28,37 @@ import { useAuth } from '../lib/auth'
 import { cn, initials, timeAgo } from '../lib/utils'
 import type { NotificationList } from '../lib/types'
 import { Logo } from './Logo'
-import { ThemeToggle } from './PublicChrome'
+import { LanguageToggle, ThemeToggle } from './PublicChrome'
+import { useLanguage } from '../lib/language'
 
 const NAV = [
   {
     label: 'Your preparation',
+    labelTe: 'మీ సన్నద్ధత',
     items: [
-      { to: '/app', label: 'Study desk', icon: LayoutDashboard, end: true },
-      { to: '/app/courses', label: 'Mock tests', icon: BookOpen },
-      { to: '/app/results', label: 'My results', icon: ClipboardList },
-      { to: '/app/bookmarks', label: 'Saved questions', icon: Bookmark },
-      { to: '/app/ai-tutor', label: 'Study help', icon: Sparkles },
-      { to: '/app/leaderboard', label: 'Leaderboard', icon: Trophy },
+      { to: '/app', label: 'Study desk', labelTe: 'స్టడీ డెస్క్', icon: LayoutDashboard, end: true },
+      { to: '/app/courses', label: 'Mock tests', labelTe: 'మాక్ టెస్ట్‌లు', icon: BookOpen },
+      { to: '/app/results', label: 'My results', labelTe: 'నా ఫలితాలు', icon: ClipboardList },
+      { to: '/app/bookmarks', label: 'Saved questions', labelTe: 'సేవ్ చేసిన ప్రశ్నలు', icon: Bookmark },
+      { to: '/app/ai-tutor', label: 'Study help', labelTe: 'స్టడీ సహాయం', icon: Sparkles },
+      { to: '/app/leaderboard', label: 'Leaderboard', labelTe: 'లీడర్‌బోర్డ్', icon: Trophy },
     ],
   },
   {
     label: 'Account',
+    labelTe: 'ఖాతా',
     items: [
-      { to: '/app/purchases', label: 'Purchases', icon: CreditCard },
-      { to: '/app/support', label: 'Support', icon: LifeBuoy },
-      { to: '/app/profile', label: 'Profile', icon: UserRound },
+      { to: '/app/purchases', label: 'Purchases', labelTe: 'కొనుగోళ్లు', icon: CreditCard },
+      { to: '/app/issues', label: 'My reports', labelTe: 'నా రిపోర్ట్‌లు', icon: AlertTriangle },
+      { to: '/app/support', label: 'Support', labelTe: 'సహాయం', icon: LifeBuoy },
+      { to: '/app/profile', label: 'Profile', labelTe: 'ప్రొఫైల్', icon: UserRound },
     ],
   },
 ]
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth()
+  const { t } = useLanguage()
   const navigate = useNavigate()
   return (
     <div className="flex h-full flex-col">
@@ -64,7 +70,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <nav className="no-scrollbar flex-1 overflow-y-auto px-3 pb-4" aria-label="Student navigation">
         {NAV.map((group) => (
           <div key={group.label} className="mb-5">
-            <p className="mb-1.5 px-3 text-[0.65rem] font-bold uppercase tracking-[0.14em] text-muted">{group.label}</p>
+            <p className="mb-1.5 px-3 text-[0.65rem] font-bold uppercase tracking-[0.14em] text-muted">{t(group.label, group.labelTe)}</p>
             <div className="space-y-0.5">
               {group.items.map((item) => (
                 <NavLink
@@ -80,7 +86,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                   }
                 >
                   <item.icon size={17} strokeWidth={2.1} />
-                  {item.label}
+                  {t(item.label, item.labelTe)}
                 </NavLink>
               ))}
             </div>
@@ -89,7 +95,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         {user?.admin && (
           <div className="mb-3 border-t border-line px-1 pt-4">
             <Link to="/admin" onClick={onNavigate} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-ink-soft hover:bg-surface-2 hover:text-ink">
-              <ShieldCheck size={17} /> Admin console
+              <ShieldCheck size={17} /> {t('Admin console', 'అడ్మిన్ కన్సోల్')}
             </Link>
           </div>
         )}
@@ -208,6 +214,7 @@ export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
   const { user } = useAuth()
+  const { t } = useLanguage()
   const reduceMotion = useReducedMotion()
   useEffect(() => setMobileOpen(false), [location.pathname])
 
@@ -235,11 +242,12 @@ export function AppShell() {
             </button>
             <div className="hidden items-center gap-2 text-sm font-semibold text-muted sm:flex">
               <GraduationCap size={16} className="text-primary" />
-              <span>APPSC Group 2 study desk</span>
+              <span>{t('APPSC Group 2 study desk', 'APPSC గ్రూప్ 2 స్టడీ డెస్క్')}</span>
             </div>
           </div>
           <div className="flex items-center gap-1">
-            <Link to="/" className="btn btn-ghost btn-sm hidden sm:inline-flex">Home</Link>
+            <Link to="/" className="btn btn-ghost btn-sm hidden sm:inline-flex">{t('Home', 'హోమ్')}</Link>
+            <LanguageToggle />
             <ThemeToggle />
             <NotificationBell />
             <Link to="/app/profile" className="ml-1 flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-2.5 text-sm font-bold hover:border-line-strong">

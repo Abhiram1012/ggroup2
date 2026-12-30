@@ -33,4 +33,8 @@ public final class Enums {
     public enum AudienceType { ALL, COURSE, USERS }
 
     public enum TimeEvent { VIEW, HEARTBEAT, SWITCH, ANSWER, CLEAR, MARK }
+
+    public enum IssueStatus { OPEN, UNDER_REVIEW, RESOLVED, REJECTED }
+
+    public enum IssueCategory { INCORRECT_QUESTION, INCORRECT_ANSWER, INCORRECT_EXPLANATION, MISSING_OPTION, DUPLICATE_QUESTION, SUBJECT_TOPIC_MISMATCH, OTHER }
 }
