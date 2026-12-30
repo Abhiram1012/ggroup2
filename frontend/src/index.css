@@ -59,6 +59,10 @@
   --c-danger-soft: #f8e0de;
 }
 
+.auth-brand-panel {
+  background-color: #153d94;
+}
+
 :root[data-theme="dark"] {
   --c-bg: #0d1514;
   --c-bg-soft: #111c1a;
@@ -83,6 +87,10 @@
   --c-warning-soft: #342812;
   --c-danger: #f08585;
   --c-danger-soft: #351b1b;
+}
+
+:root[data-theme="dark"] .auth-brand-panel {
+  background-color: #14201e;
 }
 
 * {

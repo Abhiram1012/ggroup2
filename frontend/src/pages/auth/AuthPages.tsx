@@ -29,7 +29,7 @@ function AuthLayout({ title, subtitle, children, footer, wide, compact = false }
   return (
     <div className={`grid min-h-screen lg:grid-cols-[1.02fr_1fr] ${compact ? 'lg:h-screen lg:overflow-hidden' : ''}`}>
       {/* Brand panel */}
-      <aside className={`grain relative hidden overflow-hidden bg-[#153d94] text-white lg:flex lg:flex-col lg:justify-between ${compact ? 'p-8 xl:p-10' : 'p-10 xl:p-14'}`}>
+      <aside className={`auth-brand-panel grain relative hidden overflow-hidden text-white lg:flex lg:flex-col lg:justify-between ${compact ? 'p-8 xl:p-10' : 'p-10 xl:p-14'}`}>
         <div className="absolute -right-24 -top-28 h-96 w-96 rounded-full bg-[#48d2a2]/30 blur-3xl" />
         <div className="absolute -bottom-28 -left-20 h-96 w-96 rounded-full bg-[#6f98ff]/30 blur-3xl" />
         <div className="relative flex items-center justify-between">
