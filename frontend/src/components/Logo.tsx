@@ -25,8 +25,8 @@ export function Logo({
         <img
           src={resolveAssetUrl(customLogo)}
           alt={name}
-          className="w-auto max-w-[11rem] object-contain"
-          style={{ height: Math.round(markSize * 1.15) }}
+          className="w-auto max-w-[13rem] object-contain"
+          style={{ height: Math.round(markSize * 1.5) }}
         />
       </span>
     )
