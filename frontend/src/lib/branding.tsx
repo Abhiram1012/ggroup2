@@ -11,7 +11,7 @@ export const DEFAULT_SETTINGS: SettingsMap = {
     'Full-length APPSC Group 2 practice, clear score breakdowns and explanations in English and Telugu.',
   'brand.logoUrl': '',
   'brand.logoDarkUrl': '',
-  'brand.faviconUrl': '/favicon.svg',
+  'brand.faviconUrl': '/favicon.png',
   'brand.supportEmail': 'support@group2.in',
   'brand.supportPhone': '+91 90000 00000',
   'pricing.defaultPrice': '500',
