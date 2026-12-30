@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { History, RefreshCw, Save, Search, Settings2, ShieldCheck, Trash2, Upload } from 'lucide-react'
-import { api, getApiError } from '../../lib/api'
+import { api, getApiError, resolveAssetUrl } from '../../lib/api'
 import { useBranding } from '../../lib/branding'
 import { useAuth } from '../../lib/auth'
 import { useToast } from '../../components/toast'
@@ -186,7 +186,7 @@ export default function AdminSettingsPage() {
                         </div>
                         <div className={cn('flex h-28 items-center justify-center overflow-hidden rounded-xl border border-line px-4', mode === 'dark' ? 'bg-[#0d1514]' : 'bg-[#f5f8ff]')}>
                           {current ? (
-                            <img src={current} alt={`${mode} mode logo`} className="max-h-20 max-w-full object-contain" />
+                            <img src={resolveAssetUrl(current)} alt={`${mode} mode logo`} className="max-h-20 max-w-full object-contain" />
                           ) : (
                             <span className={cn('font-display text-2xl font-semibold tracking-tight', mode === 'dark' ? 'text-white' : 'text-[#153d94]')}>
                               {branding.name}

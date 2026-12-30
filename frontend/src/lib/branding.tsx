@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { api } from './api'
+import { api, resolveAssetUrl } from './api'
 import type { SettingsMap } from './types'
 
 export const DEFAULT_SETTINGS: SettingsMap = {
@@ -54,7 +54,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
         link.rel = 'icon'
         document.head.appendChild(link)
       }
-      link.href = favicon
+      link.href = resolveAssetUrl(favicon)
     }
   }, [name, settings])
 

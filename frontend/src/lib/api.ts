@@ -3,6 +3,15 @@ import type { AuthResponse } from './types'
 
 let accessToken: string | null = null
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '')
+const apiOrigin = (apiBaseUrl.match(/^https?:\/\/[^/]+/) || [''])[0]
+
+/** Turn a backend path such as /api/public/branding/logo/... into a full URL when the API lives on another origin. */
+export function resolveAssetUrl(path: string | null | undefined): string {
+  if (!path) return ''
+  if (/^(https?:|data:|blob:)/i.test(path)) return path
+  if (apiOrigin && path.startsWith('/api/')) return `${apiOrigin}${path}`
+  return path
+}
 
 export function setAccessToken(token: string | null) {
   accessToken = token

@@ -1,3 +1,4 @@
+import { resolveAssetUrl } from '../lib/api'
 import { useBranding } from '../lib/branding'
 import { useTheme } from '../lib/theme'
 import { cn } from '../lib/utils'
@@ -22,7 +23,7 @@ export function Logo({
     return (
       <span className={cn('inline-flex items-center', className)}>
         <img
-          src={customLogo}
+          src={resolveAssetUrl(customLogo)}
           alt={name}
           className="w-auto max-w-[11rem] object-contain"
           style={{ height: Math.round(markSize * 1.15) }}
