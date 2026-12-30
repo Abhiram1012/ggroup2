@@ -5,7 +5,6 @@ import { useAuth } from './lib/auth'
 import { useBranding } from './lib/branding'
 import { AppShell } from './components/AppShell'
 import { AdminShell } from './components/AdminShell'
-import { Logo } from './components/Logo'
 import { ThemeToggle } from './components/PublicChrome'
 import LandingPage from './pages/public/LandingPage'
 import PublicCoursePage from './pages/public/PublicCoursePage'
@@ -38,15 +37,11 @@ import { Button } from './components/ui'
 function FullScreenLoader({ label = 'Loading…' }: { label?: string }) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-3 text-muted">
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surface text-primary shadow-soft"><LogoMarkOnly /></span>
+      <span className="font-display text-2xl font-semibold text-primary">group2.in</span>
       <Loader2 className="animate-spin text-primary" size={22} />
       <p className="text-sm font-semibold">{label}</p>
     </div>
   )
-}
-
-function LogoMarkOnly() {
-  return <Logo markSize={34} className="[&>span]:hidden" />
 }
 
 function ScrollManager() {

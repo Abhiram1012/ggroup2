@@ -120,7 +120,7 @@ export default function AdminSettingsPage() {
     setLogoBusy(mode)
     try {
       await api.put('/admin/settings', { values: { [key]: '' } })
-      toast.success(`${mode === 'dark' ? 'Dark' : 'Light'} logo removed`, mode === 'dark' ? 'Dark mode uses the light logo or built-in mark.' : 'The built-in mark is shown again.')
+      toast.success(`${mode === 'dark' ? 'Dark' : 'Light'} logo removed`, mode === 'dark' ? 'Dark mode uses the light logo or the brand name.' : 'The brand name is shown instead.')
       refreshBranding()
     } catch (err) {
       toast.error('Could not remove logo', getApiError(err).message)
@@ -188,8 +188,8 @@ export default function AdminSettingsPage() {
                           {current ? (
                             <img src={current} alt={`${mode} mode logo`} className="max-h-20 max-w-full object-contain" />
                           ) : (
-                            <span className={cn('text-xs font-semibold', mode === 'dark' ? 'text-[#98a49f]' : 'text-[#64748b]')}>
-                              {mode === 'dark' ? 'Uses the light logo or built-in mark' : 'Built-in mark'}
+                            <span className={cn('font-display text-2xl font-semibold tracking-tight', mode === 'dark' ? 'text-white' : 'text-[#153d94]')}>
+                              {branding.name}
                             </span>
                           )}
                         </div>
