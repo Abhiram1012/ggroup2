@@ -2,6 +2,7 @@ package in.group2.exam.admin;
 
 import in.group2.exam.common.ApiException;
 import in.group2.exam.config.AppProperties;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -17,6 +18,8 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -30,8 +33,36 @@ public class StorageService {
     private final AppProperties properties;
     private final UploadedFileRepository uploadedFileRepository;
 
-    private boolean useS3() {
+    public boolean useS3() {
         return "s3".equalsIgnoreCase(properties.getStorage().getProvider());
+    }
+
+    /** Storage backend that new uploads will use: S3 or LOCAL. */
+    public String activeProvider() {
+        return useS3() ? "S3" : "LOCAL";
+    }
+
+    /** Non-secret storage settings for admin diagnostics. */
+    public Map<String, Object> status() {
+        var storage = properties.getStorage();
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("provider", activeProvider());
+        result.put("s3Enabled", useS3());
+        result.put("s3Bucket", storage.getS3Bucket() == null ? "" : storage.getS3Bucket());
+        result.put("s3Region", storage.getS3Region() == null ? "" : storage.getS3Region());
+        result.put("s3Endpoint", storage.getS3Endpoint() == null ? "" : storage.getS3Endpoint());
+        result.put("localDir", useS3() ? null : storage.getLocalDir());
+        return result;
+    }
+
+    @PostConstruct
+    void logStorageProvider() {
+        var storage = properties.getStorage();
+        if (useS3()) {
+            log.info("File storage provider: S3 (bucket={}, region={}, endpoint={})", storage.getS3Bucket(), storage.getS3Region(), storage.getS3Endpoint());
+        } else {
+            log.warn("File storage provider: LOCAL ({}). Uploads are lost when the instance is replaced. Set STORAGE_PROVIDER=s3 to store files in S3.", storage.getLocalDir());
+        }
     }
 
     private Path localBase() {
@@ -69,9 +100,10 @@ public class StorageService {
             try (S3Client client = s3()) {
                 client.putObject(PutObjectRequest.builder().bucket(bucket).key(key).contentType(contentType == null ? "application/octet-stream" : contentType).build(),
                         RequestBody.fromBytes(bytes));
+                log.info("Stored {} object in S3 bucket {} at key {}", purpose, bucket, key);
             } catch (Exception ex) {
                 log.error("S3 upload failed: {}", ex.getMessage());
-                throw new ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY, "STORAGE_ERROR", "The file could not be stored. Please try again.");
+                throw new ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY, "STORAGE_ERROR", "The file could not be stored in S3. Please try again.");
             }
             record.setStorageProvider("S3");
         } else {

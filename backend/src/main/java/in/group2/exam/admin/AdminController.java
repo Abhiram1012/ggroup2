@@ -525,6 +525,12 @@ public class AdminController {
         return adminService.updateSettings(actor, request.values());
     }
 
+    @GetMapping("/storage")
+    @PreAuthorize("hasAuthority('SETTINGS_MANAGE')")
+    public Map<String, Object> storageStatus() {
+        return storageService.status();
+    }
+
     @PostMapping(value = "/settings/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('SETTINGS_MANAGE')")
     public Map<String, Object> uploadLogo(@AuthenticationPrincipal UserPrincipal actor,

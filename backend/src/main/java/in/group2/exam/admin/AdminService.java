@@ -470,10 +470,11 @@ public class AdminService {
         setting.setUpdatedAt(Instant.now());
         settingRepository.save(setting);
         auditService.log(actor.getId(), actor.getEmail(), "UPLOAD_LOGO", "PLATFORM_SETTING", key,
-                details("mode", normalizedMode, "url", url, "sizeBytes", bytes.length));
+                details("mode", normalizedMode, "url", url, "sizeBytes", bytes.length, "provider", stored.getStorageProvider()));
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("key", key);
         result.put("url", url);
+        result.put("provider", stored.getStorageProvider());
         return result;
     }
 
