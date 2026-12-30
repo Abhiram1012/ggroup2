@@ -2,6 +2,7 @@ import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import type { AuthResponse } from './types'
 
 let accessToken: string | null = null
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '')
 
 export function setAccessToken(token: string | null) {
   accessToken = token
@@ -12,7 +13,7 @@ export function getAccessToken() {
 }
 
 export const api = axios.create({
-  baseURL: '/api',
+  baseURL: apiBaseUrl,
   withCredentials: true,
   timeout: 40000,
 })
@@ -31,7 +32,7 @@ let refreshPromise: Promise<AuthResponse | null> | null = null
 export async function refreshSession(): Promise<AuthResponse | null> {
   if (!refreshPromise) {
     refreshPromise = axios
-      .post<AuthResponse>('/api/auth/refresh', {}, { withCredentials: true, timeout: 15000 })
+      .post<AuthResponse>(`${apiBaseUrl}/auth/refresh`, {}, { withCredentials: true, timeout: 15000 })
       .then((res) => {
         accessToken = res.data.accessToken
         return res.data

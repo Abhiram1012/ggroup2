@@ -54,8 +54,6 @@ public class AppProperties {
         private String s3Bucket = "";
         private String s3Region = "ap-south-1";
         private String s3Endpoint = "";
-        private String s3AccessKey = "";
-        private String s3SecretKey = "";
     }
 
     @Data

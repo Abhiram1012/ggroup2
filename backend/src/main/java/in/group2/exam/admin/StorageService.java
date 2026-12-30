@@ -5,9 +5,7 @@ import in.group2.exam.config.AppProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -41,21 +39,12 @@ public class StorageService {
     }
 
     private S3Client s3() {
-        var storage = properties.getStorage();
         var builder = S3Client.builder()
-                .region(Region.of(storage.getS3Region()))
+                .region(Region.of(properties.getStorage().getS3Region()))
+                .credentialsProvider(DefaultCredentialsProvider.create())
                 .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(true).build());
-        // Prefer explicit keys (AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY) so a .env file also works outside Docker;
-        // otherwise fall back to the standard AWS credential chain.
-        if (storage.getS3AccessKey() != null && !storage.getS3AccessKey().isBlank()
-                && storage.getS3SecretKey() != null && !storage.getS3SecretKey().isBlank()) {
-            builder.credentialsProvider(StaticCredentialsProvider.create(
-                    AwsBasicCredentials.create(storage.getS3AccessKey(), storage.getS3SecretKey())));
-        } else {
-            builder.credentialsProvider(DefaultCredentialsProvider.create());
-        }
-        if (storage.getS3Endpoint() != null && !storage.getS3Endpoint().isBlank()) {
-            builder.endpointOverride(URI.create(storage.getS3Endpoint()));
+        if (properties.getStorage().getS3Endpoint() != null && !properties.getStorage().getS3Endpoint().isBlank()) {
+            builder.endpointOverride(URI.create(properties.getStorage().getS3Endpoint()));
         }
         return builder.build();
     }

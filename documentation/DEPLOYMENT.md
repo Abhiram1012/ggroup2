@@ -134,7 +134,7 @@ Behaviour:
 
 `.github/workflows/ci.yml` runs on every push and pull request:
 
-1. **backend**: `mvn -B test` with Java 21.
+1. **backend**: `mvn -B test` with Java 25.
 2. **frontend**: `npm ci` and `npm run build` with Node 22.
 3. **docker**: builds both images after the first two jobs pass.
 
@@ -150,3 +150,25 @@ Add your registry login and push/deploy steps in your fork or deployment pipelin
 - [ ] SMTP and SMS OTP delivery and password reset.
 - [ ] S3 upload and authenticated download.
 - [ ] Run `load-tests/k6-exam.js` with a user pool sized for the target concurrency; record p95 latency and error rate.
+
+## 11. Vercel frontend, Render backend, and Neon
+
+The repository includes a Render Blueprint (`render.yaml`) for the backend and a Vercel build config (`frontend/vercel.json`) for the SPA. Import this repository into Render first, then create the Vercel project with `frontend/` as its root directory.
+
+### Render
+
+1. Create a Render Blueprint from this repository and review the `group2-backend` web service.
+2. Enter the secret environment values directly in Render when prompted: `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY`. Do not put them in the repository or an `.env` file.
+3. After creating the service, set `FRONTEND_URL` and `CORS_ALLOWED_ORIGINS` to the production Vercel origin (for example, `https://<project>.vercel.app`).
+4. Keep `MAIL_ENABLED=false`. The Blueprint uses the Neon PostgreSQL connection and S3 endpoint, region, and bucket configured for this deployment. It sets secure cross-site cookies for Vercel-to-Render authentication.
+5. Confirm `/actuator/health` reports `UP` before wiring the frontend to the backend.
+
+The backend reads Render's `PORT` automatically. Neon credentials are separate environment variables; the committed `DB_URL` contains no username or password. Rotate any credentials previously shared in chat and enter the replacements in Render's dashboard.
+
+### Vercel
+
+1. Import the same GitHub repository and set **Root Directory** to `frontend`.
+2. Set the production environment variable `VITE_API_BASE_URL` to `https://<render-service>.onrender.com/api`, then deploy.
+3. Re-deploy whenever the backend URL changes. Set the exact Vercel production origin in Render's `FRONTEND_URL` and `CORS_ALLOWED_ORIGINS`.
+
+The frontend keeps `/api` as its default base URL for the existing local Nginx/Vite workflows. Vercel uses the configured absolute API URL; refresh requests use the same origin and credentials policy.

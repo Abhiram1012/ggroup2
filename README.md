@@ -16,7 +16,7 @@ group2.in is an APPSC Group 2 mock-test and preparation platform. It includes Pr
 | Layer | Technology |
 |---|---|
 | Frontend | React 19, TypeScript, Vite 8, Tailwind CSS 4, React Router 7, TanStack Query 5, React Hook Form + Zod, Recharts, Framer Motion, Radix UI |
-| Backend | Java 21, Spring Boot 3.5, Spring Security (JWT access + rotating refresh cookie), Spring Data JPA, Flyway, Spring Mail, Actuator, springdoc OpenAPI |
+| Backend | Java 25, Spring Boot 3.5, Spring Security (JWT access + rotating refresh cookie), Spring Data JPA, Flyway, Spring Mail, Actuator, springdoc OpenAPI |
 | Data | PostgreSQL 16, Redis (optional cache), local filesystem or any S3-compatible bucket |
 | Integrations | Razorpay payments and webhooks, OpenAI-compatible AI endpoint, SMTP email, webhook SMS gateway |
 | Delivery | Docker, Docker Compose, Nginx, GitHub Actions CI |
@@ -52,7 +52,7 @@ The default `.env.example` values are for **local evaluation only** (dev payment
 
 ## Run locally without Docker
 
-Requirements: Java 21, Maven 3.9+, Node.js 22+, PostgreSQL 16.
+Requirements: Java 25, Maven 3.9+, Node.js 22+, PostgreSQL 16.
 
 ```bash
 # 1. Create a database and a user, then set:

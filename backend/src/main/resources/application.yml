@@ -1,17 +1,11 @@
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${PORT:${SERVER_PORT:8080}}
   forward-headers-strategy: framework
   error:
     include-message: never
     include-stacktrace: never
 
 spring:
-  # Load a local .env file when the backend runs outside Docker (working directory = repo root or backend/).
-  # Real environment variables still take precedence over values from .env.
-  config:
-    import:
-      - optional:file:./.env[.properties]
-      - optional:file:../.env[.properties]
   application:
     name: group2-exam-platform
   datasource:
@@ -116,10 +110,8 @@ app:
     provider: ${STORAGE_PROVIDER:local}
     local-dir: ${STORAGE_LOCAL_DIR:./data/uploads}
     s3-bucket: ${S3_BUCKET:}
-    s3-region: ${S3_REGION:${AWS_REGION:ap-south-1}}
-    s3-endpoint: ${S3_ENDPOINT:${AWS_ENDPOINT_URL_S3:}}
-    s3-access-key: ${AWS_ACCESS_KEY_ID:}
-    s3-secret-key: ${AWS_SECRET_ACCESS_KEY:}
+    s3-region: ${AWS_REGION:${S3_REGION:ap-south-1}}
+    s3-endpoint: ${AWS_ENDPOINT_URL_S3:${S3_ENDPOINT:}}
   ai:
     provider: ${AI_PROVIDER:auto}
     api-key: ${AI_API_KEY:}

@@ -16,7 +16,7 @@
     <description>Group 2 online examination and AI-powered mock test platform</description>
 
     <properties>
-        <java.version>21</java.version>
+        <java.version>25</java.version>
         <jjwt.version>0.12.7</jjwt.version>
         <springdoc.version>2.10.2</springdoc.version>
         <poi.version>5.4.1</poi.version>

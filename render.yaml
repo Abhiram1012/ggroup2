@@ -1,0 +1,48 @@
+services:
+  - type: web
+    name: group2-backend
+    runtime: docker
+    plan: free
+    branch: main
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: production
+      - key: DB_URL
+        value: "jdbc:postgresql://ep-billowing-heart-bi3ysg9l.c-5.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_POOL_SIZE
+        value: "10"
+      - key: JWT_SECRET
+        sync: false
+      - key: APP_DEV_MODE
+        value: "false"
+      - key: SEED_ENABLED
+        value: "false"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAME_SITE
+        value: "None"
+      - key: MAIL_ENABLED
+        value: "false"
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: STORAGE_PROVIDER
+        value: s3
+      - key: S3_BUCKET
+        value: group2
+      - key: AWS_ENDPOINT_URL_S3
+        value: "https://br-plain-wave-bs85apjj.storage.c-7.ap-southeast-1.aws.neon.tech"
+      - key: AWS_REGION
+        value: ap-southeast-1
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
