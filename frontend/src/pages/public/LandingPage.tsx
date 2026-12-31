@@ -113,12 +113,11 @@ export default function LandingPage() {
           </motion.div>
 
           {stats && (
-            <motion.div {...fadeUp} className="mx-auto mt-8 grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-4">
+            <motion.div {...fadeUp} className="mx-auto mt-8 grid max-w-4xl grid-cols-1 gap-3 sm:grid-cols-3">
               {[
                 { label: 'Courses', value: stats.courses },
                 { label: 'Mock tests', value: stats.mockTests },
                 { label: 'Questions', value: stats.questions },
-                { label: 'Students', value: stats.students },
               ].map((s) => (
                 <div key={s.label} className="rounded-xl border border-line bg-surface/70 px-3 py-3">
                   <p className="font-display text-2xl font-semibold tracking-tight">{s.value.toLocaleString('en-IN')}+</p>
