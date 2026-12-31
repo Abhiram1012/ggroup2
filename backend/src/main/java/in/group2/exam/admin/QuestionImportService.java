@@ -753,7 +753,7 @@ public class QuestionImportService {
                 String text = val(row, "option" + key);
                 if (!text.isBlank()) options.add(new OptionRequest(key, text, null, key.equals(correct)));
             }
-            UUID questionGroupId = UUID.randomUUID();
+            UUID questionGroupId = null;
             QuestionRequest q = new QuestionRequest(subject.getId(), topicId, questionGroupId, val(row, "language"), val(row, "questionText"),
                     val(row, "questionImageUrl").isBlank() ? null : val(row, "questionImageUrl"), Difficulty.valueOf(val(row, "difficulty")),
                     new BigDecimal(val(row, "marks")), new BigDecimal(val(row, "negativeMarks")), val(row, "sourceRef").isBlank() ? null : val(row, "sourceRef"),
@@ -762,6 +762,7 @@ public class QuestionImportService {
             QuestionAdminView created = adminContentService.createQuestion(actor, q);
             createdIds.add(created.id());
             primaryQuestionIds.add(created.id());
+            questionGroupId = created.questionGroupId();
 
             String translatedText = val(row, "translatedQuestionText");
             if (!translatedText.isBlank()) {
