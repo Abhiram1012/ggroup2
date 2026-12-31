@@ -33,13 +33,13 @@ spring:
     enabled: true
     locations: classpath:db/migration
   mail:
-    host: ${MAIL_HOST:localhost}
-    port: ${MAIL_PORT:1025}
-    username: ${MAIL_USERNAME:}
-    password: ${MAIL_PASSWORD:}
+    host: ${MAIL_HOST:${SMTP_HOST:localhost}}
+    port: ${MAIL_PORT:${SMTP_PORT:1025}}
+    username: ${MAIL_USERNAME:${SMTP_USER:}}
+    password: ${MAIL_PASSWORD:${SMTP_PASSWORD:}}
     properties:
-      mail.smtp.auth: ${MAIL_SMTP_AUTH:false}
-      mail.smtp.starttls.enable: ${MAIL_SMTP_TLS:false}
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${MAIL_SMTP_TLS:true}
   data:
     redis:
       repositories:

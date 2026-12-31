@@ -347,9 +347,9 @@ export function VerifyPage() {
   const initialIdentifier = params.get('identifier') || state.email || state.identifier || ''
 
   const [identifier, setIdentifier] = useState(initialIdentifier)
-  const [channel, setChannel] = useState<'EMAIL' | 'SMS'>(initialIdentifier.includes('@') || !initialIdentifier ? 'EMAIL' : 'SMS')
+  const [channel] = useState<'EMAIL'>('EMAIL')
   const [code, setCode] = useState('')
-  const [devCode, setDevCode] = useState(channel === 'EMAIL' ? state.devOtpEmail || '' : state.devOtpSms || '')
+  const [devCode, setDevCode] = useState(state.devOtpEmail || '')
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -360,14 +360,8 @@ export function VerifyPage() {
   }, [user, navigate, state.from])
 
   const devEmail = state.devOtpEmail || ''
-  const devSms = state.devOtpSms || ''
-
-  const switchChannel = (next: 'EMAIL' | 'SMS') => {
-    setChannel(next)
-    setDevCode(next === 'EMAIL' ? devEmail : devSms)
-    setInfo('')
-    setError('')
-  }
+  // SMS verification is disabled for now; email is the only channel.
+  void devEmail
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -417,7 +411,7 @@ export function VerifyPage() {
         {info && <Alert tone="success">{info}</Alert>}
         {devCode && (
           <Alert tone="info" title="Development mode OTP">
-            <span>No real email or SMS was sent. Your code is </span>
+            <span>No real email was sent. Your code is </span>
             <button type="button" className="font-mono text-base font-extrabold tracking-[0.2em] underline" onClick={() => setCode(devCode)}>{devCode}</button>
             <span>. Click the code to fill it in.</span>
           </Alert>
@@ -425,22 +419,6 @@ export function VerifyPage() {
         <Field label="Email or mobile number" htmlFor="verify-identifier" required>
           <Input id="verify-identifier" value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="you@example.com or 9876543210" autoComplete="username" />
         </Field>
-        <div>
-          <span className="label">Send the code to</span>
-          <div className="grid grid-cols-2 gap-2 rounded-xl border border-line bg-surface-2/60 p-1">
-            {(['EMAIL', 'SMS'] as const).map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => switchChannel(c)}
-                className={`rounded-lg px-3 py-2 text-sm font-bold transition-colors ${channel === c ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}`}
-                aria-pressed={channel === c}
-              >
-                {c === 'EMAIL' ? 'Email' : 'Mobile SMS'}
-              </button>
-            ))}
-          </div>
-        </div>
         <Field label="6-digit code" htmlFor="otp" error={code && !/^\d{0,6}$/.test(code) ? 'Digits only' : undefined} required>
           <Input
             id="otp"

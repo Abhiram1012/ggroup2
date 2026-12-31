@@ -121,9 +121,8 @@ public class AuthService {
         userRepository.save(user);
 
         String emailCode = issueCode(user, VerificationChannel.EMAIL, VerificationPurpose.REGISTRATION);
-        String smsCode = issueCode(user, VerificationChannel.SMS, VerificationPurpose.REGISTRATION);
         String devEmail = properties.isDevMode() ? emailCode : null;
-        String devSms = properties.isDevMode() ? smsCode : null;
+        String devSms = null;
         String message = "Account created. Enter the 6-digit code we sent to your email or mobile to activate it.";
         return new RegisterResponse(message, email, phone, devEmail, devSms, properties.isDevMode());
     }
@@ -289,7 +288,7 @@ public class AuthService {
         User user = findByIdentifier(request.identifier());
         if (user == null) return new OtpResponse(message, null, properties.isDevMode());
         rateLimitService.check("forgot-user:" + user.getId(), 3, Duration.ofMinutes(15), "A reset code was requested recently. Please wait before requesting another.");
-        VerificationChannel channel = request.identifier().contains("@") ? VerificationChannel.EMAIL : VerificationChannel.SMS;
+        VerificationChannel channel = VerificationChannel.EMAIL;
         String code = issueCode(user, channel, VerificationPurpose.PASSWORD_RESET);
         return new OtpResponse(message, properties.isDevMode() ? code : null, properties.isDevMode());
     }
