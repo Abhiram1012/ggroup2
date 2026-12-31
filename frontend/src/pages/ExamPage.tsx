@@ -132,6 +132,9 @@ export default function ExamPage() {
   const submittedRef = useRef(false)
   const questionsRef = useRef<AttemptQuestion[]>([])
   const currentIndexRef = useRef(0)
+  const pausedRef = useRef(false)
+  const hiddenStartRef = useRef(0)
+  const resumeRef = useRef<(hiddenMs: number) => void>(() => {})
 
   questionsRef.current = questions
   currentIndexRef.current = currentIndex
@@ -237,6 +240,7 @@ export default function ExamPage() {
   useEffect(() => {
     if (!attempt) return
     const timer = window.setInterval(() => {
+      if (pausedRef.current) return
       const left = Math.max(0, baselineRef.current.remaining - (performance.now() - baselineRef.current.at) / 1000)
       setRemaining(left)
       if (left <= 0 && !submittedRef.current && !autoSubmitRef.current) {
@@ -246,6 +250,29 @@ export default function ExamPage() {
     }, 250)
     return () => window.clearInterval(timer)
   }, [attempt])
+
+  /* ---- pause timer while the exam tab is hidden, then resume ---- */
+  useEffect(() => {
+    if (!attempt) return
+    resumeRef.current = (hiddenMs: number) => {
+      void api.post<{ remainingSeconds: number; attemptStatus: string; expired: boolean }>(`/attempts/${attemptId}/resume`, {
+        hiddenMs: Math.round(hiddenMs),
+      }).then(({ data }) => {
+        if (submittedRef.current) return
+        if (data.expired || data.attemptStatus !== 'IN_PROGRESS') {
+          baselineRef.current = { remaining: 0, at: performance.now() }
+          setRemaining(0)
+          submittedRef.current = true
+          navigate(`/app/results/${attemptId}`, { replace: true })
+          return
+        }
+        baselineRef.current = { remaining: data.remainingSeconds, at: performance.now() }
+        setRemaining(data.remainingSeconds)
+      }).catch(() => {
+        // Keep the locally shifted countdown if the resume call fails.
+      })
+    }
+  }, [attempt, attemptId, navigate])
 
   /* ---- heartbeat: count visible time only ---- */
   useEffect(() => {
@@ -262,12 +289,27 @@ export default function ExamPage() {
       if (qid && delta > 500) void flushTime(qid, delta)
     }, 10000)
     const onVisibility = () => {
-      if (document.visibilityState === 'visible') tickRef.current = Date.now()
-      else if (currentIdRef.current) {
-        const delta = Date.now() - tickRef.current
-        tickRef.current = Date.now()
+      const now = Date.now()
+      if (document.visibilityState === 'visible') {
+        const hiddenMs = hiddenStartRef.current ? now - hiddenStartRef.current : 0
+        hiddenStartRef.current = 0
+        pausedRef.current = false
+        if (hiddenMs > 0) baselineRef.current.at += hiddenMs
+        tickRef.current = now
+        if (hiddenMs > 0 && !submittedRef.current) resumeRef.current(hiddenMs)
+        return
+      }
+      pausedRef.current = true
+      hiddenStartRef.current = now
+      if (currentIdRef.current) {
+        const delta = now - tickRef.current
+        tickRef.current = now
         if (delta > 500) void flushTime(currentIdRef.current, delta)
       }
+    }
+    if (document.visibilityState !== 'visible') {
+      pausedRef.current = true
+      hiddenStartRef.current = Date.now()
     }
     document.addEventListener('visibilitychange', onVisibility)
     return () => {

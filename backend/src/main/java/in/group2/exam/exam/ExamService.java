@@ -52,6 +52,7 @@ public class ExamService {
 
     private static final long MAX_SAVE_DELTA_MS = 30_000L;
     private static final long MAX_HEARTBEAT_DELTA_MS = 15_000L;
+    private static final long MAX_PAUSE_MS = 12 * 60 * 60 * 1000L;
 
     // ---------- snapshot helpers ----------
 
@@ -377,6 +378,25 @@ public class ExamService {
         return response(attempt, answer, false);
     }
 
+    @Transactional
+    public ResumeResponse resume(UUID userId, UUID attemptId, ResumeRequest request) {
+        TestAttempt attempt = lockOwnedAttempt(attemptId, userId);
+        Instant now = Instant.now();
+        if (attempt.getStatus() != AttemptStatus.IN_PROGRESS) {
+            return new ResumeResponse(0, attempt.getStatus().name(), true);
+        }
+        long hiddenMs = request == null || request.hiddenMs() == null ? 0 : request.hiddenMs();
+        hiddenMs = Math.max(0, Math.min(hiddenMs, MAX_PAUSE_MS));
+        if (hiddenMs > 0) {
+            attempt.setDeadlineAt(attempt.getDeadlineAt().plusMillis(hiddenMs));
+            attempt.setPausedMs(attempt.getPausedMs() + hiddenMs);
+            attempt.setLastActivityAt(now);
+            attemptRepository.save(attempt);
+        }
+        long remaining = Math.max(0, Duration.between(now, attempt.getDeadlineAt()).getSeconds());
+        return new ResumeResponse(remaining, attempt.getStatus().name(), false);
+    }
+
     private AnswerSaveResponse response(TestAttempt attempt, AttemptAnswer answer, boolean expired) {
         Instant now = Instant.now();
         boolean submitted = attempt.getStatus() != AttemptStatus.IN_PROGRESS;
@@ -503,8 +523,9 @@ public class ExamService {
 
         Instant now = Instant.now();
         Instant effectiveEnd = now.isAfter(attempt.getDeadlineAt()) ? attempt.getDeadlineAt() : now;
-        long elapsedSeconds = Math.max(0, Duration.between(attempt.getStartedAt(), effectiveEnd).getSeconds());
-        int durationSeconds = (int) Math.max(0, Duration.between(attempt.getStartedAt(), attempt.getDeadlineAt()).getSeconds());
+        long pausedSeconds = attempt.getPausedMs() / 1000;
+        long elapsedSeconds = Math.max(0, Duration.between(attempt.getStartedAt(), effectiveEnd).getSeconds() - pausedSeconds);
+        int durationSeconds = (int) Math.max(0, Duration.between(attempt.getStartedAt(), attempt.getDeadlineAt()).getSeconds() - pausedSeconds);
         int timeTakenSeconds = (int) Math.min(elapsedSeconds, durationSeconds);
         long avgMs = attemptQuestions.isEmpty() ? 0 : (timeTakenSeconds * 1000L) / attemptQuestions.size();
 

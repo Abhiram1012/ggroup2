@@ -43,6 +43,12 @@ public class ExamController {
         return examService.heartbeat(principal.getId(), attemptId, request);
     }
 
+    @PostMapping("/attempts/{attemptId}/resume")
+    public ResumeResponse resume(@AuthenticationPrincipal UserPrincipal principal, @PathVariable UUID attemptId,
+                                 @RequestBody ResumeRequest request) {
+        return examService.resume(principal.getId(), attemptId, request);
+    }
+
     @PostMapping("/attempts/{attemptId}/submit")
     public SubmitResponse submit(@AuthenticationPrincipal UserPrincipal principal, @PathVariable UUID attemptId) {
         return examService.submit(principal.getId(), attemptId);

@@ -46,6 +46,9 @@ public class TestAttempt {
     @Column(name = "submitted_at")
     private Instant submittedAt;
 
+    @Column(name = "paused_ms", nullable = false)
+    private long pausedMs;
+
     @Column(name = "last_activity_at")
     private Instant lastActivityAt;
 

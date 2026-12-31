@@ -52,6 +52,12 @@ public final class ExamDtos {
     public record HeartbeatRequest(@NotNull UUID questionId, Long timeDeltaMs) {
     }
 
+    public record ResumeRequest(Long hiddenMs) {
+    }
+
+    public record ResumeResponse(long remainingSeconds, String attemptStatus, boolean expired) {
+    }
+
     public record SubmitResponse(UUID attemptId, String status, Instant submittedAt, String redirect) {
     }
 
