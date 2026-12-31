@@ -89,7 +89,8 @@ public final class AdminDtos {
             @Min(0) @Max(1000) int maxAttempts,
             Instant availableFrom,
             Instant availableUntil,
-            boolean published
+            boolean published,
+            Map<String, Integer> sectionTargets
     ) {
     }
 

@@ -413,6 +413,49 @@ public class AdminContentService {
         return value == null ? 0 : value.intValue();
     }
 
+    private Map<String, Integer> cleanSectionTargets(Course course, Map<String, Integer> raw, int questionCount) {
+        Map<String, Integer> cleaned = new LinkedHashMap<>();
+        if (raw == null) return cleaned;
+        Map<String, Subject> subjects = subjectRepository.findByCourseIdAndDeletedAtIsNullOrderBySortOrderAscNameAsc(course.getId()).stream()
+                .collect(Collectors.toMap(s -> s.getId().toString(), s -> s));
+        int total = 0;
+        for (Map.Entry<String, Integer> entry : raw.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null || entry.getValue() <= 0) continue;
+            Subject subject = subjects.get(entry.getKey());
+            if (subject == null) throw ApiException.badRequest("SECTION_SUBJECT_MISMATCH", "A section target uses a subject that does not belong to this course.");
+            cleaned.put(subject.getId().toString(), entry.getValue());
+            total += entry.getValue();
+        }
+        if (questionCount > 0 && total > questionCount) {
+            throw ApiException.badRequest("SECTION_TARGETS_EXCEED_TOTAL", "Section targets add up to " + total + " questions, but the test question count is " + questionCount + ".");
+        }
+        return cleaned;
+    }
+
+    private void validateSectionTargets(MockTest t) {
+        Map<String, Integer> targets = t.getSectionTargets();
+        if (!t.isPublished() || targets == null || targets.isEmpty()) return;
+        Map<String, Integer> assignedBySubject = new LinkedHashMap<>();
+        for (Map<String, Object> row : jdbc.queryForList("select q.subject_id, count(*) as cnt from mock_test_questions mtq join questions q on q.id = mtq.question_id where mtq.mock_test_id = ? and q.deleted_at is null and q.status = 'APPROVED' group by q.subject_id", t.getId())) {
+            assignedBySubject.put(String.valueOf(row.get("subject_id")), ((Number) row.get("cnt")).intValue());
+        }
+        Map<String, String> names = subjectRepository.findByCourseIdAndDeletedAtIsNullOrderBySortOrderAscNameAsc(t.getCourseId()).stream()
+                .collect(Collectors.toMap(s -> s.getId().toString(), Subject::getName));
+        List<String> missing = new ArrayList<>();
+        int totalRemaining = 0;
+        for (Map.Entry<String, Integer> entry : targets.entrySet()) {
+            int have = assignedBySubject.getOrDefault(entry.getKey(), 0);
+            int need = entry.getValue() - have;
+            if (need > 0) {
+                missing.add(names.getOrDefault(entry.getKey(), "Subject") + " " + need);
+                totalRemaining += need;
+            }
+        }
+        if (totalRemaining > 0) {
+            throw ApiException.conflict("SECTION_TARGET_SHORT", "This test still needs " + totalRemaining + " approved question(s) to meet section targets: " + String.join(", ", missing) + ".");
+        }
+    }
+
     private void validateMockTest(MockTest t) {
         if (t.getAvailableFrom() != null && t.getAvailableUntil() != null && !t.getAvailableUntil().isAfter(t.getAvailableFrom())) {
             throw ApiException.badRequest("INVALID_WINDOW", "The test end time must be after the start time.");
@@ -427,6 +470,7 @@ public class AdminContentService {
             if (t.getQuestionCount() > 0 && assigned < t.getQuestionCount()) {
                 throw ApiException.conflict("NOT_ENOUGH_QUESTIONS", "This test is configured for " + t.getQuestionCount() + " questions but only " + assigned + " approved questions are assigned.");
             }
+            validateSectionTargets(t);
         }
     }
 
@@ -447,6 +491,7 @@ public class AdminContentService {
         t.setMaxAttempts(request.maxAttempts());
         t.setAvailableFrom(request.availableFrom());
         t.setAvailableUntil(request.availableUntil());
+        t.setSectionTargets(cleanSectionTargets(course, request.sectionTargets(), request.questionCount()));
         t.setPublished(false);
         t.setCreatedAt(Instant.now());
         t.setUpdatedAt(Instant.now());
@@ -474,6 +519,9 @@ public class AdminContentService {
         t.setMaxAttempts(request.maxAttempts());
         t.setAvailableFrom(request.availableFrom());
         t.setAvailableUntil(request.availableUntil());
+        if (request.sectionTargets() != null) {
+            t.setSectionTargets(cleanSectionTargets(course, request.sectionTargets(), request.questionCount()));
+        }
         t.setPublished(request.published());
         t.setUpdatedAt(Instant.now());
         validateMockTest(t);
@@ -523,6 +571,7 @@ public class AdminContentService {
             if (t.getQuestionCount() > 0 && assigned < t.getQuestionCount()) {
                 throw ApiException.conflict("NOT_ENOUGH_QUESTIONS", "This published test needs " + t.getQuestionCount() + " approved questions but only " + assigned + " would remain.");
             }
+            validateSectionTargets(t);
         }
         t.setUpdatedAt(Instant.now());
         mockTestRepository.save(t);

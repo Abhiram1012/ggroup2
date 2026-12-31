@@ -111,6 +111,8 @@ export interface TestCard {
   published: boolean
   attemptsUsed: number
   hasInProgressAttempt: boolean
+  configuredQuestionCount?: number
+  sectionTargets?: Record<string, number>
 }
 
 export interface CourseDetail {

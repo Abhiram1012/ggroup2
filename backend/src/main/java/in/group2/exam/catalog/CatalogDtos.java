@@ -23,7 +23,8 @@ public final class CatalogDtos {
             UUID id, UUID courseId, UUID testSeriesId, String seriesTitle, String title, String description,
             int durationMinutes, int questionCount, int assignedQuestions, BigDecimal marksPerCorrect,
             BigDecimal negativeMarks, boolean randomizeQuestions, boolean randomizeOptions, int maxAttempts,
-            Instant availableFrom, Instant availableUntil, boolean published, int attemptsUsed, boolean hasInProgressAttempt
+            Instant availableFrom, Instant availableUntil, boolean published, int attemptsUsed, boolean hasInProgressAttempt,
+            int configuredQuestionCount, Map<String, Integer> sectionTargets
     ) {
     }
 

@@ -65,7 +65,8 @@ public class CatalogService {
         int effective = t.getQuestionCount() > 0 ? Math.min(t.getQuestionCount(), assigned) : assigned;
         return new TestCard(t.getId(), t.getCourseId(), t.getTestSeriesId(), seriesTitle, t.getTitle(), t.getDescription(),
                 t.getDurationMinutes(), effective, assigned, t.getMarksPerCorrect(), t.getNegativeMarks(), t.isRandomizeQuestions(),
-                t.isRandomizeOptions(), t.getMaxAttempts(), t.getAvailableFrom(), t.getAvailableUntil(), t.isPublished(), attemptsUsed, inProgress);
+                t.isRandomizeOptions(), t.getMaxAttempts(), t.getAvailableFrom(), t.getAvailableUntil(), t.isPublished(), attemptsUsed, inProgress,
+                t.getQuestionCount(), t.getSectionTargets() == null ? Map.of() : new LinkedHashMap<>(t.getSectionTargets()));
     }
 
     public CourseDetail courseDetail(Course course, UUID userId, boolean includeUnpublished) {
