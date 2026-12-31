@@ -266,6 +266,14 @@ public class AdminController {
         return Map.of("message", "Question archived. Historical attempts keep their original snapshot.");
     }
 
+    @PostMapping(value = "/questions/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('QUESTION_MANAGE')")
+    public Map<String, Object> uploadQuestionImage(@AuthenticationPrincipal UserPrincipal actor,
+                                                  @RequestPart("file") MultipartFile file) throws java.io.IOException {
+        if (file == null || file.isEmpty()) throw in.group2.exam.common.ApiException.badRequest("EMPTY_FILE", "Choose an image to upload.");
+        return adminService.uploadQuestionImage(actor, file.getOriginalFilename(), file.getContentType(), file.getBytes());
+    }
+
     // ---------- imports and files ----------
 
     @GetMapping("/questions/import/template")

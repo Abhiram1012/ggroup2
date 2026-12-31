@@ -83,6 +83,20 @@ public class PublicCatalogController {
                 .body(bytes);
     }
 
+    @GetMapping("/questions/image/{id}")
+    public ResponseEntity<byte[]> questionImage(@PathVariable UUID id) {
+        UploadedFile file = uploadedFileRepository.findById(id)
+                .filter(f -> "QUESTION_IMAGE".equalsIgnoreCase(f.getPurpose()))
+                .orElseThrow(() -> ApiException.notFound("FILE_NOT_FOUND", "Image not found."));
+        byte[] bytes = storageService.load(file);
+        String type = file.getContentType() == null ? MediaType.IMAGE_PNG_VALUE : file.getContentType();
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePublic())
+                .header("X-Content-Type-Options", "nosniff")
+                .contentType(MediaType.parseMediaType(type))
+                .body(bytes);
+    }
+
     @GetMapping("/courses/{slug}")
     public CourseDetail course(@PathVariable String slug) {
         Course course = courseRepository.findBySlugAndDeletedAtIsNull(slug)

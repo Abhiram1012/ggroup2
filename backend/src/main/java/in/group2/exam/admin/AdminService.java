@@ -448,6 +448,25 @@ public class AdminService {
     }
 
     @Transactional
+    public Map<String, Object> uploadQuestionImage(UserPrincipal actor, String originalName, String contentType, byte[] bytes) {
+        if (bytes == null || bytes.length == 0) throw ApiException.badRequest("EMPTY_FILE", "Choose an image to upload.");
+        if (bytes.length > 5 * 1024 * 1024) throw ApiException.badRequest("IMAGE_TOO_LARGE", "Question image must be 5 MB or smaller.");
+        String type = contentType == null ? "" : contentType.trim().toLowerCase();
+        if (!List.of("image/png", "image/jpeg", "image/webp", "image/gif").contains(type)) {
+            throw ApiException.badRequest("INVALID_IMAGE_TYPE", "Upload a PNG, JPG, WEBP or GIF image.");
+        }
+        String safeName = originalName == null || originalName.isBlank() ? "question-image" : originalName;
+        UploadedFile stored = storageService.store(actor.getId(), "QUESTION_IMAGE", safeName, type, bytes);
+        String url = "/api/public/questions/image/" + stored.getId();
+        auditService.log(actor.getId(), actor.getEmail(), "UPLOAD_QUESTION_IMAGE", "QUESTION", null,
+                details("url", url, "sizeBytes", bytes.length, "provider", stored.getStorageProvider()));
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("url", url);
+        result.put("provider", stored.getStorageProvider());
+        return result;
+    }
+
+    @Transactional
     public Map<String, Object> uploadBrandLogo(UserPrincipal actor, String mode, String originalName, String contentType, byte[] bytes) {
         String normalizedMode = mode == null ? "light" : mode.trim().toLowerCase();
         if (!List.of("light", "dark").contains(normalizedMode)) {

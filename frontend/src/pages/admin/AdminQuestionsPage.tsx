@@ -850,8 +850,28 @@ export default function AdminQuestionsPage() {
           <Field label="Question text" htmlFor="eq-text" required hint={`${draft.questionText.length}/6000 characters`}>
             <Textarea id="eq-text" rows={4} value={draft.questionText} onChange={(e) => setDraft({ ...draft, questionText: e.target.value })} maxLength={6000} className={cn((draft.language === 'te' || /[\u0C00-\u0C7F]/.test(draft.questionText)) && 'font-telugu')} />
           </Field>
-          <Field label="Question image URL" htmlFor="eq-img" hint="Optional. Use an https image link or an uploaded file URL.">
-            <Input id="eq-img" value={draft.questionImageUrl} onChange={(e) => setDraft({ ...draft, questionImageUrl: e.target.value })} maxLength={1000} placeholder="https://…" />
+          <Field label="Question image" htmlFor="eq-img" hint="Optional. Paste an image URL or upload a picture from your computer.">
+            <div className="flex flex-wrap gap-2">
+              <Input id="eq-img" value={draft.questionImageUrl} onChange={(e) => setDraft({ ...draft, questionImageUrl: e.target.value })} maxLength={1000} placeholder="https://… or uploaded image URL" className="flex-1" />
+              <label className="btn btn-secondary btn-sm cursor-pointer">
+                Upload image
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={async (e) => {
+                  const file = e.target.files?.[0]
+                  if (!file) return
+                  try {
+                    const form = new FormData(); form.append('file', file)
+                    const res = await api.post<{ url: string }>('/admin/questions/image', form, { headers: { 'Content-Type': 'multipart/form-data' } })
+                    setDraft((d) => ({ ...d, questionImageUrl: res.data.url }))
+                    toast.success('Image uploaded', 'The question image URL was filled in for you.')
+                  } catch (err) {
+                    toast.error('Could not upload image', getApiError(err).message)
+                  } finally {
+                    e.target.value = ''
+                  }
+                }} />
+              </label>
+            </div>
+            {draft.questionImageUrl && <img src={draft.questionImageUrl} alt="Question preview" className="mt-2 max-h-40 rounded-xl border border-line object-contain" />}
           </Field>
 
           <div>

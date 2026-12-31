@@ -8,7 +8,7 @@ import { useToast } from '../../components/toast'
 import type { AdminCourse, QuestionIssue } from '../../lib/types'
 import { formatDateTime } from '../../lib/utils'
 import { Alert, Badge, Button, EmptyState, Field, Input, Modal, PageHeader, PageLoader, Select, StatusBadge, Textarea } from '../../components/ui'
-import { ISSUE_CATEGORIES, issueCategoryLabel } from '../../components/IssueReportModal'
+import { ISSUE_CATEGORIES, issueCategoryLabel, mockTestNumberFromTitle } from '../../components/IssueReportModal'
 
 const STATUSES = ['OPEN', 'UNDER_REVIEW', 'RESOLVED', 'REJECTED']
 
@@ -32,6 +32,11 @@ export default function AdminIssuesPage() {
   const coursesQuery = useQuery({
     queryKey: ['admin-courses'],
     queryFn: async () => (await api.get<AdminCourse[]>('/admin/courses')).data,
+    enabled: canView,
+  })
+  const testsQuery = useQuery({
+    queryKey: ['admin-mock-tests', courseId],
+    queryFn: async () => (await api.get<{ id: string; title: string }[]>('/admin/mock-tests', { params: courseId ? { courseId } : {} })).data,
     enabled: canView,
   })
 
@@ -118,8 +123,14 @@ export default function AdminIssuesPage() {
               {courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
           </Field>
-          <Field label="Mock test number" htmlFor="iss-mock">
-            <Input id="iss-mock" value={mockTestNumber} onChange={(e) => setMockTestNumber(e.target.value)} placeholder="e.g. 9" maxLength={20} />
+          <Field label="Mock test" htmlFor="iss-mock">
+            <Select id="iss-mock" value={mockTestNumber} onChange={(e) => setMockTestNumber(e.target.value)}>
+              <option value="">All mock tests</option>
+              {(testsQuery.data || []).map((t) => {
+                const number = mockTestNumberFromTitle(t.title)
+                return <option key={t.id} value={number}>{t.title}</option>
+              })}
+            </Select>
           </Field>
           <Field label="Question ID" htmlFor="iss-question">
             <Input id="iss-question" value={questionId} onChange={(e) => setQuestionId(e.target.value)} placeholder="e.g. PRE-IH-M09-001" maxLength={300} />
