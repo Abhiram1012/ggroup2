@@ -508,7 +508,13 @@ public class AdminService {
         ticket.setUpdatedAt(Instant.now());
         ticketRepository.save(ticket);
         auditService.log(actor.getId(), actor.getEmail(), "REPLY_TICKET", "SUPPORT_TICKET", ticketId.toString(), details("oldStatus", old.name(), "newStatus", req.status().name(), "userId", ticket.getUserId()));
-        if (req.response() != null && !req.response().isBlank()) {
+        if (req.status() == TicketStatus.RESOLVED || req.status() == TicketStatus.CLOSED) {
+            String message = (req.response() == null || req.response().isBlank())
+                    ? "Your support ticket #" + (ticket.getTicketNumber() == null ? "" : ticket.getTicketNumber()) + " has been marked " + req.status().name().toLowerCase() + "."
+                    : req.response().trim();
+            notificationService.createAndEmail(ticket.getUserId(), "Support ticket #" + (ticket.getTicketNumber() == null ? "" : ticket.getTicketNumber()) + " updated",
+                    message, "SUPPORT", "/app/support", true);
+        } else if (req.response() != null && !req.response().isBlank()) {
             notificationService.createAndEmail(ticket.getUserId(), "Support replied to ticket #" + (ticket.getTicketNumber() == null ? "" : ticket.getTicketNumber()),
                     req.response().trim(), "SUPPORT", "/app/support", true);
         }

@@ -190,7 +190,7 @@ export function PublicFooter() {
           </p>
           <div className="mt-5 flex items-center gap-2">
             <a
-              href="https://www.instagram.com/group2.in/"
+              href="https://www.instagram.com/group2.in?gwpx=eHg2MDcwcGdwN3hl"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="group2.in on Instagram"
@@ -231,8 +231,7 @@ export function PublicFooter() {
         <div>
           <h4 className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-ink">{t('Contact', 'సంప్రదించండి')}</h4>
           <ul className="space-y-2 text-sm text-muted">
-            <li>{setting('brand.supportEmail', 'support@group2.in')}</li>
-            <li>{setting('brand.supportPhone', '+91 90000 00000')}</li>
+            <li><a className="link" href={`mailto:${setting('brand.supportEmail', 'support@group2.in')}`}>{setting('brand.supportEmail', 'support@group2.in')}</a></li>
             <li><Link className="hover:text-ink" to="/privacy">{t('Privacy policy', 'గోప్యతా విధానం')}</Link></li>
             <li><Link className="hover:text-ink" to="/terms">{t('Terms of use', 'వినియోగ నిబంధనలు')}</Link></li>
             <li><Link className="hover:text-ink" to="/disclaimer">{t('Disclaimer', 'డిస్క్లెయిమర్')}</Link></li>

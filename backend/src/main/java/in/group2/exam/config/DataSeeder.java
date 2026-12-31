@@ -658,7 +658,7 @@ public class DataSeeder implements ApplicationRunner {
         link(full1, englishPrelims);
         MockTest full2 = test(appscPrelims, prelimsSeries, "APPSC Group 2 Prelims — Full Mock Test 02 (Speed Set)",
                 "A shorter timed set of 10 questions drawn from the full prelims bank. Good for practising exam temperament and negative-marking discipline.",
-                15, 10, "1.00", "0.25", true, true, 3);
+                15, 10, "1.00", "0.25", true, true, 0);
         link(full2, englishPrelims);
         MockTest polityPractice = test(appscPrelims, subjectSeries, "Indian Polity — Constitution Practice Set",
                 "Seven questions on the Constitution, Parliament and Panchayati Raj. No negative marking, so attempt every question.",

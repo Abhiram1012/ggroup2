@@ -123,7 +123,7 @@ public class AdminContentService {
 
     private int defaultAccessDays() {
         try {
-            return Integer.parseInt(catalogService.setting("pricing.defaultAccessDays", "180"));
+            return Integer.parseInt(catalogService.setting("pricing.defaultAccessDays", "365"));
         } catch (NumberFormatException ex) {
             return 180;
         }

@@ -122,6 +122,7 @@ export default function ExamPage() {
   const [submitError, setSubmitError] = useState('')
   const [finishing, setFinishing] = useState(false)
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null)
+  const [examLang, setExamLang] = useState<'en' | 'te'>('en')
 
   const currentIdRef = useRef<string>('')
   const tickRef = useRef<number>(Date.now())
@@ -529,6 +530,9 @@ export default function ExamPage() {
                 <span className="inline-flex items-center gap-1.5 text-success"><CloudCheck size={15} /> {lastSavedAt ? `Saved ${lastSavedAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : 'Autosave on'}</span>
               )}
             </div>
+            <button className="btn btn-ghost btn-sm" onClick={() => setExamLang((v) => (v === 'en' ? 'te' : 'en'))} aria-label="Switch question language">
+              {examLang === 'en' ? 'తెలుగు' : 'English'}
+            </button>
             <LanguageToggle />
             <ThemeToggle />
             <div className={cn('flex items-center gap-2 rounded-xl border px-3 py-2', criticalTime ? 'animate-pulse border-danger bg-danger-soft' : lowTime ? 'border-warning bg-warning-soft' : 'border-line bg-surface')} role="timer" aria-label={`Time remaining ${formatClock(remaining)}`}>
@@ -615,7 +619,7 @@ export default function ExamPage() {
                 <span className="flex h-8 items-center rounded-lg bg-ink px-3 text-xs font-extrabold text-bg">Question {current.order} of {counts.total}</span>
                 <Badge tone="primary">{currentSectionNumber}. {current.subjectName}</Badge>
                 {current.topicName && <Badge tone="neutral">{current.topicName}</Badge>}
-                <Badge tone="neutral">{current.translatedQuestionText ? 'English + తెలుగు' : languageLabel(current.language)}</Badge>
+                <Badge tone="neutral">{examLang === 'en' ? 'English' : 'తెలుగు'}</Badge>
               </div>
               <div className="flex items-center gap-2 text-xs font-bold">
                 <span className="rounded-md bg-success-soft px-2 py-1 text-success">+{num(current.marks)}</span>
@@ -634,8 +638,9 @@ export default function ExamPage() {
                   transition={{ duration: reduceMotion ? 0 : 0.18, ease: 'easeOut' }}
                 >
                   <div className={cn(/[\u0C00-\u0C7F]/.test(current.questionText) && 'font-telugu')}>
-                    <p className="text-pretty text-[1.05rem] font-semibold leading-relaxed sm:text-lg">{current.questionText}</p>
-                    {current.translatedQuestionText && <p lang="te" className="mt-3 text-pretty text-base font-medium leading-relaxed text-ink-soft font-telugu">{current.translatedQuestionText}</p>}
+                    <p className={cn('text-pretty text-[1.05rem] font-semibold leading-relaxed sm:text-lg', examLang === 'te' && /[\u0C00-\u0C7F]/.test(current.translatedQuestionText || current.questionText) && 'font-telugu')}>
+                      {examLang === 'te' ? (current.translatedQuestionText || current.questionText) : current.questionText}
+                    </p>
                     {current.questionImageUrl && <img src={current.questionImageUrl} alt="Question figure" className="mt-4 max-h-80 rounded-xl border border-line" />}
                   </div>
 
@@ -658,8 +663,7 @@ export default function ExamPage() {
                             {selected ? <Check size={15} /> : opt.key}
                           </span>
                           <span className="min-w-0 flex-1 pt-0.5 leading-relaxed">
-                            <span className={cn('block', /[\u0C00-\u0C7F]/.test(opt.text) && 'font-telugu')}>{opt.text}</span>
-                            {current.translatedOptions?.find((translated) => translated.key === opt.key)?.text && <span lang="te" className="mt-1 block text-ink-soft font-telugu">{current.translatedOptions.find((translated) => translated.key === opt.key)?.text}</span>}
+                            <span className={cn('block', examLang === 'te' && 'font-telugu')}>{examLang === 'te' ? (current.translatedOptions?.find((translated) => translated.key === opt.key)?.text || opt.text) : opt.text}</span>
                           </span>
                           <span className="pt-0.5 text-[0.65rem] font-extrabold uppercase tracking-wider text-muted">{opt.key}</span>
                         </button>

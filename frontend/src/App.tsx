@@ -181,7 +181,7 @@ export default function App() {
                 <Route path="content" element={<AdminContentPage />} />
                 <Route path="tests" element={<AdminTestsPage />} />
                 <Route path="questions" element={<AdminQuestionsPage />} />
-                <Route path="issues" element={<AdminIssuesPage />} />
+                <Route path="issues" element={<Navigate to="/admin/questions?tab=issues" replace />} />
                 <Route path="students" element={<AdminStudentsPage />} />
                 <Route path="finance" element={<AdminFinancePage />} />
                 <Route path="engagement" element={<AdminEngagementPage />} />

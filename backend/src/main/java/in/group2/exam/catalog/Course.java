@@ -53,7 +53,7 @@ public class Course {
     private String currency = "INR";
 
     @Column(name = "access_days", nullable = false)
-    private int accessDays = 180;
+    private int accessDays = 365;
 
     @Column(name = "lifetime_access", nullable = false)
     private boolean lifetimeAccess;

@@ -27,7 +27,6 @@ const ITEMS = [
   { to: '/admin/content', label: 'Exams & Courses', labelTe: 'పరీక్షలు & కోర్సులు', icon: BookOpenCheck },
   { to: '/admin/tests', label: 'Mock Tests', labelTe: 'మాక్ టెస్ట్‌లు', icon: ListChecks },
   { to: '/admin/questions', label: 'Question Bank', labelTe: 'ప్రశ్న బ్యాంక్', icon: FileQuestion },
-  { to: '/admin/issues', label: 'Question Issues', labelTe: 'ప్రశ్న సమస్యలు', icon: AlertTriangle },
   { to: '/admin/students', label: 'Students & Support', labelTe: 'విద్యార్థులు & సహాయం', icon: UsersRound },
   { to: '/admin/finance', label: 'Payments & Coupons', labelTe: 'చెల్లింపులు & వౌచర్లు', icon: IndianRupee },
   { to: '/admin/engagement', label: 'AI & Announcements', labelTe: 'AI & ప్రకటనలు', icon: Sparkles },

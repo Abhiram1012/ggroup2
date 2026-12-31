@@ -156,12 +156,12 @@ export default function DashboardPage() {
         <div className="space-y-6">
           {/* Pending tests */}
           <section className="card overflow-hidden">
-            <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
+              <div className="min-w-0">
                 <h2 className="font-display text-xl font-semibold">Continue preparing</h2>
                 <p className="mt-0.5 text-xs text-muted">Tests from your active courses</p>
               </div>
-              <Link to="/app/courses" className="btn btn-ghost btn-sm text-primary">All courses <ArrowRight size={14} /></Link>
+              <Link to="/app/courses" className="btn btn-ghost btn-sm shrink-0 text-primary">All courses <ArrowRight size={14} /></Link>
             </div>
             {pendingTests.length === 0 ? (
               <div className="px-6 py-10 text-center">

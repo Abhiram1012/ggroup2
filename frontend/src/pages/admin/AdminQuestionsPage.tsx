@@ -20,6 +20,7 @@ import { useToast } from '../../components/toast'
 import type { AdminCourse, AdminQuestion, ImportBatch, ImportRow, QuestionVersionView, TestCard } from '../../lib/types'
 import { cn, formatDateTime, num, prettyKey } from '../../lib/utils'
 import { Alert, Badge, Button, ConfirmDialog, DifficultyBadge, EmptyState, Field, Input, Modal, PageHeader, PageLoader, Select, StatusBadge, Switch, Textarea } from '../../components/ui'
+import AdminIssuesPage from './AdminIssuesPage'
 
 interface OptionDraft {
   key: string
@@ -450,6 +451,7 @@ export default function AdminQuestionsPage() {
 
   const [searchParams, setSearchParams] = useSearchParams()
   const focusId = searchParams.get('focus') || ''
+  const viewTab = searchParams.get('tab') || 'bank'
   const focusHandled = useRef('')
 
   const [filterExam, setFilterExam] = useState('')
@@ -635,6 +637,8 @@ export default function AdminQuestionsPage() {
     setFilterLanguage(''); setFilterStatus(''); setFilterDifficulty(''); setSearchInput(''); setSearchQuery('')
   }
 
+  if (viewTab === 'issues') return <AdminIssuesPage />
+
   return (
     <div>
       <PageHeader
@@ -642,12 +646,16 @@ export default function AdminQuestionsPage() {
         title="Question bank"
         description="Create, edit and publish objective questions with fixed answer keys and curated explanations. Questions are versioned; attempts keep their original snapshot."
         actions={
-          canManage ? (
-            <>
-              <Button variant="secondary" size="sm" onClick={() => setImportOpen(true)}><FileUp size={15} /> Import</Button>
-              <Button size="sm" onClick={openNew}><Plus size={15} /> New question</Button>
-            </>
-          ) : undefined
+          <>
+            <Button variant={viewTab === 'bank' ? 'primary' : 'secondary'} size="sm" onClick={() => { const n = new URLSearchParams(searchParams); n.delete('tab'); setSearchParams(n, { replace: true }) }}>Question bank</Button>
+            <Button variant={viewTab === 'issues' ? 'primary' : 'secondary'} size="sm" onClick={() => { const n = new URLSearchParams(searchParams); n.set('tab', 'issues'); setSearchParams(n, { replace: true }) }}>Question issues</Button>
+            {canManage && (
+              <>
+                <Button variant="secondary" size="sm" onClick={() => setImportOpen(true)}><FileUp size={15} /> Import</Button>
+                <Button size="sm" onClick={openNew}><Plus size={15} /> New question</Button>
+              </>
+            )}
+          </>
         }
       />
 

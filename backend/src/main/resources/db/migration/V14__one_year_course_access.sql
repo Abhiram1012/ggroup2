@@ -1,0 +1,2 @@
+UPDATE courses SET access_days = 365, updated_at = NOW() WHERE deleted_at IS NULL AND lifetime_access = false;
+UPDATE platform_settings SET value = '365', updated_at = NOW() WHERE key = 'pricing.defaultAccessDays';

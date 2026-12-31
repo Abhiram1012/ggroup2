@@ -150,7 +150,23 @@ function NotificationBell() {
 
   const markRead = useMutation({
     mutationFn: async (id: string) => api.post(`/notifications/${id}/read`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
+    onMutate: async (id: string) => {
+      await qc.cancelQueries({ queryKey: ['notifications'] })
+      const previous = qc.getQueryData<NotificationList>(['notifications'])
+      qc.setQueryData<NotificationList>(['notifications'], (old) => {
+        if (!old) return old
+        return {
+          ...old,
+          unread: Math.max(0, old.unread - (old.items.find((n) => n.id === id && !n.readAt) ? 1 : 0)),
+          items: old.items.map((n) => (n.id === id ? { ...n, readAt: n.readAt || new Date().toISOString() } : n)),
+        }
+      })
+      return { previous }
+    },
+    onError: (_err, _id, ctx) => {
+      if (ctx?.previous) qc.setQueryData(['notifications'], ctx.previous)
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
   })
   const markAll = useMutation({
     mutationFn: async () => api.post('/notifications/read-all'),
@@ -185,22 +201,37 @@ function NotificationBell() {
               </div>
             ) : (
               items.map((n) => (
-                <button
-                  key={n.id}
-                  className={cn('flex w-full gap-3 border-b border-line px-4 py-3 text-left transition-colors last:border-0 hover:bg-surface-2', !n.readAt && 'bg-primary-soft/40')}
-                  onClick={() => {
-                    if (!n.readAt) markRead.mutate(n.id)
-                    setOpen(false)
-                    if (n.link) navigate(n.link)
-                  }}
-                >
-                  <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', n.readAt ? 'bg-line-strong' : 'bg-primary')} />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-bold leading-snug">{n.title}</span>
-                    <span className="mt-0.5 block text-xs leading-relaxed text-muted">{n.message}</span>
-                    <span className="mt-1 block text-[0.68rem] font-semibold text-muted">{timeAgo(n.createdAt)}</span>
-                  </span>
-                </button>
+                <div key={n.id} className={cn('flex gap-2 border-b border-line px-4 py-3 transition-colors last:border-0 hover:bg-surface-2', !n.readAt && 'bg-primary-soft/40')}>
+                  <button
+                    type="button"
+                    className="flex min-w-0 flex-1 gap-3 text-left"
+                    onClick={() => {
+                      if (!n.readAt) markRead.mutate(n.id)
+                      setOpen(false)
+                      if (n.link) navigate(n.link)
+                    }}
+                  >
+                    <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', n.readAt ? 'bg-line-strong' : 'bg-primary')} />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-bold leading-snug">{n.title}</span>
+                      <span className="mt-0.5 block text-xs leading-relaxed text-muted">{n.message}</span>
+                      <span className="mt-1 block text-[0.68rem] font-semibold text-muted">{timeAgo(n.createdAt)}</span>
+                    </span>
+                  </button>
+                  {!n.readAt && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-icon shrink-0"
+                      aria-label="Mark notification as read"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        markRead.mutate(n.id)
+                      }}
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
               ))
             )}
           </div>
@@ -213,7 +244,8 @@ function NotificationBell() {
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
-  const { user } = useAuth()
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
   const { t } = useLanguage()
   const reduceMotion = useReducedMotion()
   useEffect(() => setMobileOpen(false), [location.pathname])
@@ -250,13 +282,31 @@ export function AppShell() {
             <LanguageToggle />
             <ThemeToggle />
             <NotificationBell />
-            <Link to="/app/profile" className="ml-1 flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-2.5 text-sm font-bold hover:border-line-strong">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-[0.68rem] font-extrabold text-on-primary">
-                {initials(user?.displayName || user?.fullName)}
-              </span>
-              <span className="hidden max-w-[8rem] truncate sm:inline">{user?.displayName}</span>
-              <ChevronDown size={13} className="text-muted" />
-            </Link>
+            <details className="relative ml-1">
+              <summary className="flex cursor-pointer list-none items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-2.5 text-sm font-bold hover:border-line-strong">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-[0.68rem] font-extrabold text-on-primary">
+                  {initials(user?.displayName || user?.fullName)}
+                </span>
+                <span className="hidden max-w-[8rem] truncate sm:inline">{user?.displayName}</span>
+                <ChevronDown size={13} className="text-muted" />
+              </summary>
+              <div className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-44 overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
+                <Link to="/app/profile" className="flex items-center gap-2 px-3 py-2.5 text-sm font-semibold text-ink-soft hover:bg-surface-2 hover:text-ink">
+                  <UserRound size={15} /> Profile
+                </Link>
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-2 px-3 py-2.5 text-sm font-semibold text-danger hover:bg-danger-soft"
+                  onClick={async () => {
+                    if (!window.confirm('Log out of your Group 2 account?')) return
+                    await logout()
+                    navigate('/login', { replace: true })
+                  }}
+                >
+                  <LogOut size={15} /> Log out
+                </button>
+              </div>
+            </details>
           </div>
         </header>
         <main className="mx-auto w-full max-w-[1320px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
