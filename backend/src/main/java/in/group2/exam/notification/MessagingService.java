@@ -26,16 +26,21 @@ public class MessagingService {
             log.info("[EMAIL:DEV] to={} subject={} body={}", to, subject, body);
             return;
         }
-        try {
-            SimpleMailMessage message = new SimpleMailMessage();
-            message.setFrom(settingRepository.findById("email.from").map(s -> s.getValue()).orElse("no-reply@group2.in"));
-            message.setTo(to);
-            message.setSubject(subject);
-            message.setText(body);
-            sender.send(message);
-        } catch (Exception ex) {
-            log.error("Email delivery failed to {}: {}", to, ex.getMessage());
-        }
+        Thread thread = new Thread(() -> {
+            try {
+                SimpleMailMessage message = new SimpleMailMessage();
+                message.setFrom(settingRepository.findById("email.from").map(s -> s.getValue()).orElse("no-reply@group2.in"));
+                message.setTo(to);
+                message.setSubject(subject);
+                message.setText(body);
+                sender.send(message);
+                log.info("Email sent to {}", to);
+            } catch (Exception ex) {
+                log.error("Email delivery failed to {}: {}", to, ex.getMessage());
+            }
+        }, "email-sender");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     public void sendSms(String phone, String message) {
@@ -44,15 +49,19 @@ public class MessagingService {
             log.info("[SMS:DEV] to={} message={}", phone, message);
             return;
         }
-        try {
-            RestClient.create().post()
-                    .uri(sms.getApiUrl())
-                    .header("Authorization", "Bearer " + sms.getApiKey())
-                    .body(Map.of("to", phone, "message", message, "senderId", settingRepository.findById("sms.senderId").map(s -> s.getValue()).orElse("GROUP2")))
-                    .retrieve()
-                    .toBodilessEntity();
-        } catch (Exception ex) {
-            log.error("SMS delivery failed to {}: {}", phone, ex.getMessage());
-        }
+        Thread thread = new Thread(() -> {
+            try {
+                RestClient.create().post()
+                        .uri(sms.getApiUrl())
+                        .header("Authorization", "Bearer " + sms.getApiKey())
+                        .body(Map.of("to", phone, "message", message, "senderId", settingRepository.findById("sms.senderId").map(s -> s.getValue()).orElse("GROUP2")))
+                        .retrieve()
+                        .toBodilessEntity();
+            } catch (Exception ex) {
+                log.error("SMS delivery failed to {}: {}", phone, ex.getMessage());
+            }
+        }, "sms-sender");
+        thread.setDaemon(true);
+        thread.start();
     }
 }
