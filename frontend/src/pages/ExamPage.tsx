@@ -572,52 +572,12 @@ export default function ExamPage() {
       <div className="mx-auto grid max-w-[1440px] gap-5 px-4 py-5 sm:px-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
         {/* Main question area */}
         <main className="min-w-0">
-          {/* Section navigation: switch sections at any time without losing answers */}
-          <section className="card mb-4 p-3 sm:p-4" aria-label="Exam sections">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[0.68rem] font-bold uppercase tracking-[0.12em] text-muted">
-                {t('Sections', 'విభాగాలు')} · {t('Section', 'విభాగం')} {currentSectionNumber} / {sections.length}
-              </p>
-              <p className="text-[0.68rem] font-semibold text-muted">
-                {t('switch sections any time. Answers and the timer keep running.', 'ఏ సమయంలోనైనా విభాగం మార్చండి. సమాధానాలు, టైమర్ కొనసాగుతాయి.')}
-              </p>
-            </div>
-            <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-              {sections.map((section, sIdx) => {
-                const active = section.name === currentSectionName
-                const pct = section.questions.length ? Math.round((section.answered / section.questions.length) * 100) : 0
-                return (
-                  <button
-                    key={section.name}
-                    type="button"
-                    onClick={() => goTo(section.startIndex)}
-                    aria-current={active ? 'true' : undefined}
-                    className={cn(
-                      'min-w-[10.5rem] shrink-0 rounded-xl border px-3 py-2.5 text-left transition-all',
-                      active ? 'border-primary bg-primary-soft/70 shadow-sm' : 'border-line bg-surface hover:border-line-strong hover:bg-surface-2/50',
-                    )}
-                  >
-                    <span className="flex items-center justify-between gap-2">
-                      <span className={cn('truncate text-xs font-extrabold', active ? 'text-primary' : 'text-ink')}>{sIdx + 1}. {section.name}</span>
-                      <span className="shrink-0 rounded-md bg-surface px-1.5 py-0.5 text-[0.62rem] font-extrabold text-muted">{section.questions.length} Q</span>
-                    </span>
-                    <span className="mt-1 flex items-center justify-between gap-2 text-[0.65rem] font-semibold text-muted">
-                      <span>{section.answered} {t('answered', 'సమాధానాలు')}</span>
-                      <span>{section.marked} {t('marked', 'గుర్తులు')}</span>
-                      <span>{pct}%</span>
-                    </span>
-                    <ProgressBar value={pct} tone={pct === 100 ? 'success' : 'primary'} className="mt-1.5 h-1.5" />
-                  </button>
-                )
-              })}
-            </div>
-          </section>
 
           <section className="card overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-2/40 px-4 py-3 sm:px-6">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="flex h-8 items-center rounded-lg bg-ink px-3 text-xs font-extrabold text-bg">Question {current.order} of {counts.total}</span>
-                <Badge tone="primary">{currentSectionNumber}. {current.subjectName}</Badge>
+                <Badge tone="primary">{current.subjectName}</Badge>
                 {current.topicName && <Badge tone="neutral">{current.topicName}</Badge>}
                 <Badge tone="neutral">{examLang === 'en' ? 'English' : 'తెలుగు'}</Badge>
               </div>
