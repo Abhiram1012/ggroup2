@@ -21,6 +21,11 @@ public class ExamController {
         return examService.startAttempt(principal.getId(), testId);
     }
 
+    @PostMapping("/tests/{testId}/restart")
+    public AttemptState restart(@AuthenticationPrincipal UserPrincipal principal, @PathVariable UUID testId) {
+        return examService.restartAttempt(principal.getId(), testId);
+    }
+
     @GetMapping("/attempts/{attemptId}")
     public AttemptState state(@AuthenticationPrincipal UserPrincipal principal, @PathVariable UUID attemptId) {
         return examService.getAttempt(principal.getId(), attemptId);

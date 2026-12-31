@@ -236,6 +236,16 @@ public class ExamService {
     }
 
     @Transactional
+    public AttemptState restartAttempt(UUID userId, UUID mockTestId) {
+        attemptRepository.findByUserIdAndMockTestIdAndStatus(userId, mockTestId, AttemptStatus.IN_PROGRESS)
+                .ifPresent(attempt -> {
+                    attemptRepository.delete(attempt);
+                    attemptRepository.flush();
+                });
+        return startAttempt(userId, mockTestId);
+    }
+
+    @Transactional
     public AttemptState getAttempt(UUID userId, UUID attemptId) {
         TestAttempt attempt = ownedAttempt(attemptId, userId);
         if (attempt.getStatus() == AttemptStatus.IN_PROGRESS && !Instant.now().isBefore(attempt.getDeadlineAt())) {

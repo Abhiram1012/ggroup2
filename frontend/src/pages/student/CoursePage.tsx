@@ -29,12 +29,16 @@ function TestRow({
   hasAccess,
   onStart,
   starting,
+  onRestart,
+  restarting,
   onUnlock,
 }: {
   test: TestCard
   hasAccess: boolean
   onStart: (id: string) => void
   starting: boolean
+  onRestart: (id: string) => void
+  restarting: boolean
   onUnlock: () => void
 }) {
   const exhausted = test.maxAttempts > 0 && test.attemptsUsed >= test.maxAttempts && !test.hasInProgressAttempt
@@ -67,10 +71,17 @@ function TestRow({
         ) : notYetOpen || closed ? (
           <Button variant="secondary" size="sm" disabled>{closed ? 'Closed' : 'Not yet open'}</Button>
         ) : (
-          <Button size="sm" variant={test.hasInProgressAttempt ? 'primary' : 'secondary'} loading={starting} onClick={() => onStart(test.id)}>
-            {test.hasInProgressAttempt ? <PlayCircle size={15} /> : null}
-            {test.hasInProgressAttempt ? 'Resume test' : 'Start test'}
-          </Button>
+          <>
+            <Button size="sm" variant={test.hasInProgressAttempt ? 'primary' : 'secondary'} loading={starting} onClick={() => onStart(test.id)}>
+              {test.hasInProgressAttempt ? <PlayCircle size={15} /> : null}
+              {test.hasInProgressAttempt ? 'Resume test' : 'Start test'}
+            </Button>
+            {test.hasInProgressAttempt && (
+              <Button size="sm" variant="ghost" loading={restarting} onClick={() => onRestart(test.id)}>
+                <RotateCcw size={14} /> Start test again
+              </Button>
+            )}
+          </>
         )}
       </div>
     </div>
@@ -188,6 +199,24 @@ export default function CoursePage() {
       }
     },
   })
+
+  const restartMutation = useMutation({
+    mutationFn: async (testId: string) => (await api.post<AttemptState>(`/tests/${testId}/restart`)).data,
+    onSuccess: (attempt) => navigate(`/app/attempts/${attempt.attemptId}`),
+    onError: (err) => {
+      const info = getApiError(err)
+      if (info.code === 'COURSE_ACCESS_REQUIRED') {
+        toast.error('Access required', info.message)
+        setCheckoutOpen(true)
+      } else {
+        toast.error('Could not restart the test', info.message)
+      }
+    },
+  })
+  const startFresh = (id: string) => {
+    if (!window.confirm('Start this test again from the beginning? Your current answers for this attempt will be discarded.')) return
+    restartMutation.mutate(id)
+  }
 
   if (learnQuery.isLoading) return <PageLoader label="Opening course…" />
   if (learnQuery.isError || !data) {
@@ -342,6 +371,8 @@ export default function CoursePage() {
                             hasAccess={hasAccess}
                             starting={startMutation.isPending && startMutation.variables === t.id}
                             onStart={(id) => startMutation.mutate(id)}
+                            restarting={restartMutation.isPending && restartMutation.variables === t.id}
+                            onRestart={startFresh}
                             onUnlock={() => { if (course.purchaseEnabled) { setParams({ buy: '1' }); setCheckoutOpen(true) } }}
                           />
                         ))}

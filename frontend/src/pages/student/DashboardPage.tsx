@@ -46,6 +46,15 @@ export default function DashboardPage() {
     onSuccess: (attempt) => navigate(`/app/attempts/${attempt.attemptId}`),
     onError: (err) => toast.error('Could not start the test', getApiError(err).message),
   })
+  const restartMutation = useMutation({
+    mutationFn: async (testId: string) => (await api.post<AttemptState>(`/tests/${testId}/restart`)).data,
+    onSuccess: (attempt) => navigate(`/app/attempts/${attempt.attemptId}`),
+    onError: (err) => toast.error('Could not restart the test', getApiError(err).message),
+  })
+  const startFresh = (testId: string) => {
+    if (!window.confirm('Start this test again from the beginning? Your current answers for this attempt will be discarded.')) return
+    restartMutation.mutate(testId)
+  }
 
   const data = dashboardQuery.data
   if (dashboardQuery.isLoading) return <PageLoader label="Loading your study desk…" />
@@ -130,16 +139,27 @@ export default function DashboardPage() {
               <h2 className="font-display mt-2 text-2xl font-semibold sm:text-3xl">{nextTest.title}</h2>
               <p className="mt-2 text-sm text-muted">{nextTest.questionCount} questions · {nextTest.durationMinutes} minutes · Your answers save as you go</p>
             </div>
-            <Button
-              size="lg"
-              variant="secondary"
-              loading={startMutation.isPending && startMutation.variables === nextTest.testId}
-              disabled={!nextTest.ready}
-              onClick={() => startMutation.mutate(nextTest.testId)}
-              className="shrink-0"
-            >
-              <PlayCircle size={17} /> {nextTest.inProgress ? 'Resume mock test' : nextTest.ready ? 'Start mock test' : 'Not open yet'}
-            </Button>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <Button
+                size="lg"
+                variant="secondary"
+                loading={startMutation.isPending && startMutation.variables === nextTest.testId}
+                disabled={!nextTest.ready}
+                onClick={() => startMutation.mutate(nextTest.testId)}
+              >
+                <PlayCircle size={17} /> {nextTest.inProgress ? 'Resume mock test' : nextTest.ready ? 'Start mock test' : 'Not open yet'}
+              </Button>
+              {nextTest.inProgress && nextTest.ready && (
+                <Button
+                  size="lg"
+                  variant="ghost"
+                  loading={restartMutation.isPending && restartMutation.variables === nextTest.testId}
+                  onClick={() => startFresh(nextTest.testId)}
+                >
+                  <RotateCcw size={16} /> Start test again
+                </Button>
+              )}
+            </div>
           </div>
         </motion.section>
       )}
@@ -189,16 +209,27 @@ export default function DashboardPage() {
                       </div>
                     </div>
                     {t.ready ? (
-                      <Button
-                        size="sm"
-                        variant={t.inProgress ? 'primary' : 'secondary'}
-                        loading={startMutation.isPending && startMutation.variables === t.testId}
-                        onClick={() => startMutation.mutate(t.testId)}
-                        className="shrink-0 self-start sm:self-center"
-                      >
-                        {t.inProgress ? <PlayCircle size={15} /> : null}
-                        {t.inProgress ? 'Resume test' : 'Start test'}
-                      </Button>
+                      <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-center">
+                        <Button
+                          size="sm"
+                          variant={t.inProgress ? 'primary' : 'secondary'}
+                          loading={startMutation.isPending && startMutation.variables === t.testId}
+                          onClick={() => startMutation.mutate(t.testId)}
+                        >
+                          {t.inProgress ? <PlayCircle size={15} /> : null}
+                          {t.inProgress ? 'Resume test' : 'Start test'}
+                        </Button>
+                        {t.inProgress && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            loading={restartMutation.isPending && restartMutation.variables === t.testId}
+                            onClick={() => startFresh(t.testId)}
+                          >
+                            <RotateCcw size={14} /> Start test again
+                          </Button>
+                        )}
+                      </div>
                     ) : (
                       <Badge tone="neutral" className="self-start sm:self-center">Opens later</Badge>
                     )}
