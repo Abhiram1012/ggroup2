@@ -164,7 +164,7 @@ function ImportModal({ open, onOpenChange, courses, onDone }: { open: boolean; o
   })
 
   const commitMutation = useMutation({
-    mutationFn: async () => (await api.post<{ questionsCreated: number; assignedToMockTest?: number }>(`/admin/questions/import/batches/${batch!.id}/commit`, { publish, addToMockTest: addToTest && !!batch?.mockTestId })).data,
+    mutationFn: async () => (await api.post<{ questionsCreated: number; assignedToMockTest?: number }>(`/admin/questions/import/batches/${batch!.id}/commit`, { publish, addToMockTest: addToTest && !!batch?.mockTestId }, { timeout: 300000 })).data,
     onSuccess: (data) => {
       toast.success('Import complete', `${data.questionsCreated} question(s) created${data.assignedToMockTest ? `, ${data.assignedToMockTest} assigned to the mock test` : ''}.`)
       qc.invalidateQueries({ queryKey: ['admin-questions'] })

@@ -662,7 +662,6 @@ public class AdminContentService {
         addOptions(q, options);
         questionRepository.saveAndFlush(q);
         saveVersion(q, actor.getId());
-        auditService.log(actor.getId(), actor.getEmail(), "CREATE", "QUESTION", q.getId().toString(), details("subjectId", q.getSubjectId(), "language", q.getLanguage(), "status", q.getStatus().name(), "version", q.getCurrentVersion()));
         return questionView(q);
     }
 
