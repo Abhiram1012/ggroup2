@@ -10,6 +10,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import java.util.List;
 import java.util.Map;
 
 @Slf4j
@@ -21,6 +22,32 @@ public class MessagingService {
     private final AppProperties properties;
 
     public void sendEmail(String to, String subject, String body) {
+        String from = settingRepository.findById("email.from").map(s -> s.getValue()).orElse("support@group2.in");
+        String brevoKey = properties.getBrevoApiKey();
+        if (brevoKey != null && !brevoKey.isBlank()) {
+            Thread thread = new Thread(() -> {
+                try {
+                    RestClient.create().post()
+                            .uri("https://api.brevo.com/v3/smtp/email")
+                            .header("api-key", brevoKey)
+                            .header("accept", "application/json")
+                            .body(Map.of(
+                                    "sender", Map.of("name", "group2.in", "email", extractEmail(from)),
+                                    "to", List.of(Map.of("email", to)),
+                                    "subject", subject,
+                                    "textContent", body
+                            ))
+                            .retrieve()
+                            .toBodilessEntity();
+                    log.info("Email sent via Brevo to {}", to);
+                } catch (Exception ex) {
+                    log.error("Brevo email delivery failed to {}: {}", to, ex.getMessage());
+                }
+            }, "brevo-email-sender");
+            thread.setDaemon(true);
+            thread.start();
+            return;
+        }
         JavaMailSender sender = mailSenderProvider.getIfAvailable();
         if (!properties.isMailEnabled() || sender == null) {
             log.info("[EMAIL:DEV] to={} subject={} body={}", to, subject, body);
@@ -29,7 +56,7 @@ public class MessagingService {
         Thread thread = new Thread(() -> {
             try {
                 SimpleMailMessage message = new SimpleMailMessage();
-                message.setFrom(settingRepository.findById("email.from").map(s -> s.getValue()).orElse("no-reply@group2.in"));
+                message.setFrom(from);
                 message.setTo(to);
                 message.setSubject(subject);
                 message.setText(body);
@@ -41,6 +68,14 @@ public class MessagingService {
         }, "email-sender");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    private String extractEmail(String from) {
+        if (from == null || from.isBlank()) return "support@group2.in";
+        int lt = from.indexOf('<');
+        int gt = from.indexOf('>');
+        if (lt >= 0 && gt > lt) return from.substring(lt + 1, gt).trim();
+        return from.trim();
     }
 
     public void sendSms(String phone, String message) {

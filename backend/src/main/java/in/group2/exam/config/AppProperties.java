@@ -14,6 +14,7 @@ public class AppProperties {
     private String backendUrl = "http://localhost:8080";
     private boolean devMode = true;
     private boolean mailEnabled = false;
+    private String brevoApiKey = "";
     private List<String> corsAllowedOrigins = new ArrayList<>(List.of("http://localhost:3001", "http://localhost:5173"));
     private Seed seed = new Seed();
     private Jwt jwt = new Jwt();

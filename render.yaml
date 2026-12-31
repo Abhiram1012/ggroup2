@@ -29,7 +29,9 @@ services:
       - key: COOKIE_SAME_SITE
         value: "None"
       - key: MAIL_ENABLED
-        value: "true"
+        value: "false"
+      - key: BREVO_API_KEY
+        sync: false
       - key: SMTP_HOST
         value: "smtp.office365.com"
       - key: SMTP_PORT
