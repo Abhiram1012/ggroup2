@@ -645,9 +645,6 @@ export default function ExamPage() {
                 <Button variant={current.markedForReview ? 'primary' : 'secondary'} size="sm" onClick={toggleMark} disabled={finishing}>
                   <Flag size={14} /> {current.markedForReview ? 'Unmark review' : 'Mark for review'}
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => setReportOpen(true)} disabled={finishing}>
-                  <AlertTriangle size={14} /> Report question
-                </Button>
               </div>
               <div className="flex items-center gap-2">
                 <Button variant="secondary" size="sm" onClick={() => goTo(currentIndex - 1)} disabled={currentIndex === 0 || finishing}><ChevronLeft size={15} /> Previous</Button>
