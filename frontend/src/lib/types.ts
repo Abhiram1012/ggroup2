@@ -775,10 +775,10 @@ export interface ImportReportRow {
 export interface ImportSectionSummary {
   subjectId: string
   name: string
-  required: number
+  required: number | null
   uploaded: number
   difference: number
-  status: 'COMPLETE' | 'INSUFFICIENT' | 'EXCESS'
+  status: 'COMPLETE' | 'INSUFFICIENT' | 'EXCESS' | 'COUNTED'
 }
 
 export interface ImportBatch {

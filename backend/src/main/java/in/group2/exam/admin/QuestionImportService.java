@@ -662,26 +662,28 @@ public class QuestionImportService {
     }
 
     private ImportBatchView view(QuestionImportBatch b) {
-        List<Map<String, Object>> summary = sectionSummary(b.getMockTestId(), b.getRows());
-        boolean sectionValid = summary.stream().allMatch(entry -> "COMPLETE".equals(entry.get("status")));
+        List<Map<String, Object>> summary = sectionSummary(b.getMockTestId(), b.getCourseId(), b.getRows());
+        boolean sectionValid = summary.stream().allMatch(entry -> "COMPLETE".equals(entry.get("status")) || "COUNTED".equals(entry.get("status")));
         return new ImportBatchView(b.getId(), b.getFileName(), b.getStatus().name(), b.getCourseId(), b.getSubjectId(), b.getTopicId(), b.getMockTestId(),
                 b.getTotalRows(), b.getValidRows(), b.getErrorRows(), b.getDuplicateRows(), b.getRows(), b.getReport(), summary, sectionValid, b.getCreatedAt(), b.getCommittedAt());
     }
 
-    /** Category-wise allocation summary for the selected mock test. Empty when the test has no section targets. */
-    private List<Map<String, Object>> sectionSummary(UUID mockTestId, List<Map<String, Object>> rows) {
-        if (mockTestId == null || rows == null || rows.isEmpty()) return List.of();
-        MockTest test = mockTestRepository.findByIdAndDeletedAtIsNull(mockTestId).orElse(null);
-        if (test == null) return List.of();
-        Map<String, Integer> targets = test.getSectionTargets() == null ? Map.of() : test.getSectionTargets();
-        if (targets.isEmpty()) return List.of();
+    /**
+     * Category-wise summary of the uploaded questions. It always shows how the loaded questions are categorized.
+     * When the selected mock test has section targets, each category is also checked against its required count.
+     */
+    private List<Map<String, Object>> sectionSummary(UUID mockTestId, UUID courseId, List<Map<String, Object>> rows) {
+        if (courseId == null || rows == null || rows.isEmpty()) return List.of();
+        MockTest test = mockTestId == null ? null : mockTestRepository.findByIdAndDeletedAtIsNull(mockTestId).orElse(null);
+        Map<String, Integer> targets = test == null || test.getSectionTargets() == null ? Map.of() : test.getSectionTargets();
+        boolean allocationEnabled = !targets.isEmpty();
         Map<String, Integer> uploaded = new LinkedHashMap<>();
         for (Map<String, Object> row : rows) {
             String subjectId = val(row, "subjectId");
             if (subjectId.isBlank()) continue;
             uploaded.merge(subjectId, 1, Integer::sum);
         }
-        List<Subject> subjects = subjectRepository.findByCourseIdAndDeletedAtIsNullOrderBySortOrderAscNameAsc(test.getCourseId());
+        List<Subject> subjects = subjectRepository.findByCourseIdAndDeletedAtIsNullOrderBySortOrderAscNameAsc(courseId);
         Map<String, String> names = new LinkedHashMap<>();
         for (Subject s : subjects) names.put(s.getId().toString(), s.getName());
         LinkedHashSet<String> ordered = new LinkedHashSet<>();
@@ -695,13 +697,15 @@ public class QuestionImportService {
         for (String id : ordered) {
             int required = targets.getOrDefault(id, 0);
             int have = uploaded.getOrDefault(id, 0);
-            String status = have == required ? "COMPLETE" : (have < required ? "INSUFFICIENT" : "EXCESS");
+            String status;
+            if (!allocationEnabled) status = "COUNTED";
+            else status = have == required ? "COMPLETE" : (have < required ? "INSUFFICIENT" : "EXCESS");
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("subjectId", id);
             entry.put("name", names.getOrDefault(id, "Subject"));
-            entry.put("required", required);
+            entry.put("required", allocationEnabled ? required : null);
             entry.put("uploaded", have);
-            entry.put("difference", have - required);
+            entry.put("difference", allocationEnabled ? have - required : 0);
             entry.put("status", status);
             summary.add(entry);
         }
@@ -809,9 +813,9 @@ public class QuestionImportService {
             batchRepository.save(batch);
             throw ApiException.badRequest("IMPORT_HAS_ERRORS", batch.getErrorRows() + " row(s) still have errors or duplicates. Fix them before saving the batch.");
         }
-        List<Map<String, Object>> summary = sectionSummary(batch.getMockTestId(), validated);
+        List<Map<String, Object>> summary = sectionSummary(batch.getMockTestId(), batch.getCourseId(), validated);
         List<String> allocationProblems = summary.stream()
-                .filter(entry -> !"COMPLETE".equals(entry.get("status")))
+                .filter(entry -> !"COMPLETE".equals(entry.get("status")) && !"COUNTED".equals(entry.get("status")))
                 .map(entry -> entry.get("name") + " needs " + entry.get("required") + " but the file has " + entry.get("uploaded"))
                 .toList();
         if (!allocationProblems.isEmpty()) {

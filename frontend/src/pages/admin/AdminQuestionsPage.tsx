@@ -324,37 +324,41 @@ function ImportModal({ open, onOpenChange, courses, onDone, initialCourseId = ''
             <div className="rounded-xl border border-warning/30 bg-warning-soft/50 px-3.5 py-3"><p className="text-[0.65rem] font-bold uppercase tracking-[0.08em] text-warning">Duplicates</p><p className="font-display mt-1 text-2xl font-semibold text-warning">{batch.duplicateRows}</p></div>
           </div>
 
-          {batch.mockTestId && batch.status === 'PREVIEW' && (
-            (batch.sectionSummary || []).length > 0 ? (
-              <div className="rounded-2xl border border-line bg-surface-2/40 p-4">
-                <p className="text-sm font-bold">Category allocation</p>
-                <p className="mb-2 text-xs text-muted">Uploaded questions against the mock test category targets. The commit is allowed only when every category is complete.</p>
-                <div className="overflow-x-auto rounded-xl border border-line bg-surface">
-                  <table className="table-base">
-                    <thead><tr><th>Category</th><th className="text-right">Required</th><th className="text-right">Uploaded</th><th>Status</th></tr></thead>
-                    <tbody>
-                      {(batch.sectionSummary || []).map((row) => (
-                        <tr key={row.subjectId} className={row.status === 'INSUFFICIENT' ? 'bg-warning-soft/40' : row.status === 'EXCESS' ? 'bg-danger-soft/30' : undefined}>
-                          <td className="text-xs font-bold">{row.name}</td>
-                          <td className="text-right text-xs">{row.required}</td>
-                          <td className="text-right text-xs font-bold">{row.uploaded}</td>
-                          <td>
+          {batch.status === 'PREVIEW' && (batch.sectionSummary || []).length > 0 && (
+            <div className="rounded-2xl border border-line bg-surface-2/40 p-4">
+              <p className="text-sm font-bold">Loaded questions by category</p>
+              <p className="mb-2 text-xs text-muted">
+                {(batch.sectionSummary || []).some((row) => row.status !== 'COUNTED')
+                  ? 'Uploaded questions against the mock test category targets. The commit is allowed only when every category is complete.'
+                  : 'Each question is grouped by its section or subject metadata. No section targets are required to import.'}
+              </p>
+              <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+                <table className="table-base">
+                  <thead><tr><th>Category</th><th className="text-right">Required</th><th className="text-right">Uploaded</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {(batch.sectionSummary || []).map((row) => (
+                      <tr key={row.subjectId} className={row.status === 'INSUFFICIENT' ? 'bg-warning-soft/40' : row.status === 'EXCESS' ? 'bg-danger-soft/30' : undefined}>
+                        <td className="text-xs font-bold">{row.name}</td>
+                        <td className="text-right text-xs">{row.status === 'COUNTED' || row.required == null ? '—' : row.required}</td>
+                        <td className="text-right text-xs font-bold">{row.uploaded}</td>
+                        <td>
+                          {row.status === 'COUNTED' ? (
+                            <Badge tone="neutral">Counted</Badge>
+                          ) : (
                             <Badge tone={row.status === 'COMPLETE' ? 'success' : row.status === 'INSUFFICIENT' ? 'warning' : 'danger'}>
                               {row.status === 'COMPLETE' ? 'Complete' : row.status === 'INSUFFICIENT' ? 'Insufficient' : 'Excess'}
                             </Badge>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                {batch.sectionValid === false && (
-                  <p className="mt-2 text-xs font-semibold text-danger">Fix the categories marked Insufficient or Excess, then upload the corrected file again. Nothing is committed until every category matches.</p>
-                )}
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            ) : (
-              <Alert tone="info">This mock test has no category allocation yet. Set section targets in Mock Tests → Edit to validate categories during import.</Alert>
-            )
+              {batch.sectionValid === false && (
+                <p className="mt-2 text-xs font-semibold text-danger">Fix the categories marked Insufficient or Excess, then upload the corrected file again. Nothing is committed until every category matches.</p>
+              )}
+            </div>
           )}
 
           {batch.status === 'PREVIEW' && (
