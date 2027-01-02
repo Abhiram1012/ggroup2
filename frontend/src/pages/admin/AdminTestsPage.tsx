@@ -195,9 +195,44 @@ export default function AdminTestsPage() {
     queryFn: async () => (await api.get<AdminQuestion[]>('/admin/questions', { params: assignTest?.courseId ? { courseId: assignTest.courseId } : {} })).data,
     enabled: !!assignTest,
   })
+  const assignSubjectsQuery = useQuery({
+    queryKey: ['admin-subjects', assignTest?.courseId],
+    queryFn: async () => (await api.get<TestSubject[]>('/admin/subjects', { params: { courseId: assignTest!.courseId } })).data,
+    enabled: !!assignTest,
+  })
   useEffect(() => {
     if (assignTest && assignedQuery.data) setSelectedIds(new Set(assignedQuery.data.questionIds))
   }, [assignTest, assignedQuery.data])
+
+  const assignSummary = useMemo(() => {
+    if (!assignTest) return []
+    const targets = assignTest.sectionTargets || {}
+    const targetIds = Object.keys(targets).filter((key) => Number(targets[key] || 0) > 0)
+    const hasTargets = targetIds.length > 0
+    const bank = bankQuery.data || []
+    const questionsById = new Map(bank.map((q) => [q.id, q]))
+    const counts = new Map<string, number>()
+    const names = new Map<string, string>()
+    for (const id of selectedIds) {
+      const q = questionsById.get(id)
+      if (!q) continue
+      counts.set(q.subjectId, (counts.get(q.subjectId) || 0) + 1)
+      names.set(q.subjectId, q.subjectName)
+    }
+    for (const s of assignSubjectsQuery.data || []) names.set(s.id, s.name)
+    const ordered: string[] = []
+    for (const s of assignSubjectsQuery.data || []) {
+      if ((counts.get(s.id) || 0) > 0 || Number(targets[s.id] || 0) > 0) ordered.push(s.id)
+    }
+    for (const id of counts.keys()) if (!ordered.includes(id)) ordered.push(id)
+    for (const id of targetIds) if (!ordered.includes(id)) ordered.push(id)
+    return ordered.map((id) => {
+      const uploaded = counts.get(id) || 0
+      const required = hasTargets ? Number(targets[id] || 0) : null
+      const status = !hasTargets ? 'COUNTED' : uploaded === required ? 'COMPLETE' : uploaded < (required || 0) ? 'INSUFFICIENT' : 'EXCESS'
+      return { id, name: names.get(id) || 'Subject', uploaded, required, status }
+    })
+  }, [assignTest, bankQuery.data, assignSubjectsQuery.data, selectedIds])
 
   // ... existing assignment block continues
   const assignMutation = useMutation({
@@ -540,6 +575,40 @@ export default function AdminTestsPage() {
           <Alert tone="danger" title="Could not load questions">{getApiError(assignedQuery.error || bankQuery.error).message}</Alert>
         ) : (
           <div className="space-y-3">
+            {assignSummary.length > 0 && (
+              <div className="rounded-2xl border border-line bg-surface-2/40 p-3">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-bold">Questions in this test by category</p>
+                    <p className="text-xs text-muted">Counts follow the current selection. Imported questions are grouped by their section or subject metadata.</p>
+                  </div>
+                  <Badge tone="primary">{selectedIds.size} selected</Badge>
+                </div>
+                <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+                  <table className="table-base">
+                    <thead><tr><th>Category</th><th className="text-right">Required</th><th className="text-right">Questions</th><th>Status</th></tr></thead>
+                    <tbody>
+                      {assignSummary.map((row) => (
+                        <tr key={row.id} className={row.status === 'INSUFFICIENT' ? 'bg-warning-soft/40' : row.status === 'EXCESS' ? 'bg-danger-soft/30' : undefined}>
+                          <td className="text-xs font-bold">{row.name}</td>
+                          <td className="text-right text-xs">{row.required == null ? '—' : row.required}</td>
+                          <td className="text-right text-xs font-bold">{row.uploaded}</td>
+                          <td>
+                            {row.status === 'COUNTED' ? (
+                              <Badge tone="neutral">Counted</Badge>
+                            ) : (
+                              <Badge tone={row.status === 'COMPLETE' ? 'success' : row.status === 'INSUFFICIENT' ? 'warning' : 'danger'}>
+                                {row.status === 'COMPLETE' ? 'Complete' : row.status === 'INSUFFICIENT' ? 'Insufficient' : 'Excess'}
+                              </Badge>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative min-w-[14rem] flex-1">
                 <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
