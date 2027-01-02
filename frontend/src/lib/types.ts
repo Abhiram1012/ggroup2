@@ -801,6 +801,8 @@ export interface ImportBatch {
   committedAt?: string
 }
 
+export type QuestionImageStatus = 'PENDING' | 'LINKED' | 'ERROR'
+
 export interface QuestionImage {
   id: string
   questionId: string
@@ -808,8 +810,22 @@ export interface QuestionImage {
   originalName?: string
   contentType?: string
   sizeBytes: number
+  associationStatus: QuestionImageStatus
+  errorMessage?: string
+  sortOrder: number
   createdAt: string
   updatedAt: string
+}
+
+export interface QuestionImagePage {
+  items: QuestionImage[]
+  total: number
+  page: number
+  size: number
+  totalPages: number
+  linkedCount: number
+  pendingCount: number
+  errorCount: number
 }
 
 export interface PdfUploadResult {

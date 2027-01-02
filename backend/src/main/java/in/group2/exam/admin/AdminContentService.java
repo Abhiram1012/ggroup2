@@ -40,6 +40,7 @@ public class AdminContentService {
     private final in.group2.exam.auth.UserRepository userRepository;
     private final CatalogService catalogService;
     private final AuditService auditService;
+    private final QuestionImageService questionImageService;
     private final JdbcTemplate jdbc;
 
     private static Map<String, Object> details(Object... pairs) {
@@ -725,6 +726,7 @@ public class AdminContentService {
         q.setUpdatedAt(now);
         addOptions(q, options);
         questionRepository.saveAndFlush(q);
+        questionImageService.linkRegisteredImages(q);
         saveVersion(q, actor.getId());
         return questionView(q);
     }
@@ -753,6 +755,7 @@ public class AdminContentService {
         addOptions(q, options);
         q.setCurrentVersion(q.getCurrentVersion() + 1);
         questionRepository.saveAndFlush(q);
+        questionImageService.linkRegisteredImages(q);
         saveVersion(q, actor.getId());
         auditService.log(actor.getId(), actor.getEmail(), "UPDATE", "QUESTION", id.toString(), details("version", q.getCurrentVersion(), "status", q.getStatus().name()));
         return questionView(q);
@@ -780,6 +783,7 @@ public class AdminContentService {
         q.setUpdatedBy(actor.getId());
         q.setUpdatedAt(Instant.now());
         questionRepository.save(q);
+        questionImageService.markPendingForDeletedQuestion(q.getSourceRef());
         auditService.log(actor.getId(), actor.getEmail(), "ARCHIVE", "QUESTION", id.toString(), details("version", q.getCurrentVersion()));
     }
 

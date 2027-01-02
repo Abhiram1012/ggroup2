@@ -27,6 +27,15 @@ public class QuestionImage {
     @Column(name = "image_url", nullable = false, length = 1000)
     private String imageUrl;
 
+    @Column(name = "association_status", nullable = false, length = 20)
+    private String associationStatus = "PENDING";
+
+    @Column(name = "error_message", length = 500)
+    private String errorMessage;
+
+    @Column(name = "sort_order", nullable = false)
+    private int sortOrder = 0;
+
     @Column(name = "original_name", length = 255)
     private String originalName;
 

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bookmark, BookmarkX, Check, Lightbulb } from 'lucide-react'
-import { api, getApiError } from '../../lib/api'
+import { api, getApiError, resolveAssetUrl } from '../../lib/api'
 import { useToast } from '../../components/toast'
 import type { BookmarkView } from '../../lib/types'
 import { formatDate } from '../../lib/utils'
@@ -63,7 +63,7 @@ export default function BookmarksPage() {
               </div>
               <div className="p-4 sm:p-5">
                 <p className={`text-pretty text-[0.98rem] font-semibold leading-relaxed ${b.language === 'te' || /[\u0C00-\u0C7F]/.test(b.questionText) ? 'font-telugu' : ''}`}>{b.questionText}</p>
-                {b.questionImageUrl && <img src={b.questionImageUrl} alt="Question figure" className="mt-3 max-h-72 rounded-xl border border-line" />}
+                {b.questionImageUrl && <img src={resolveAssetUrl(b.questionImageUrl)} alt="Question figure" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} className="mt-3 max-h-72 w-auto max-w-full rounded-xl border border-line object-contain" />}
                 <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
                   {b.options.map((opt) => {
                     const correct = b.correctKeys.includes(opt.key)

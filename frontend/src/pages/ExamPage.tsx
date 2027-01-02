@@ -22,7 +22,7 @@ import {
   ShieldAlert,
   X,
 } from 'lucide-react'
-import { api, getApiError } from '../lib/api'
+import { api, getApiError, resolveAssetUrl } from '../lib/api'
 import { useToast } from '../components/toast'
 import type { AnswerSaveResponse, AttemptQuestion, AttemptState } from '../lib/types'
 import { cn, formatClock, languageLabel, num } from '../lib/utils'
@@ -123,6 +123,7 @@ export default function ExamPage() {
   const [finishing, setFinishing] = useState(false)
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null)
   const [examLang, setExamLang] = useState<'en' | 'te'>('en')
+  const [zoomImage, setZoomImage] = useState('')
 
   const currentIdRef = useRef<string>('')
   const tickRef = useRef<number>(Date.now())
@@ -643,7 +644,23 @@ export default function ExamPage() {
                     <p className={cn('text-pretty text-[1.12rem] font-semibold leading-relaxed sm:text-xl', examLang === 'te' && /[\u0C00-\u0C7F]/.test(current.translatedQuestionText || current.questionText) && 'font-telugu')}>
                       {examLang === 'te' ? (current.translatedQuestionText || current.questionText) : current.questionText}
                     </p>
-                    {current.questionImageUrl && <img src={current.questionImageUrl} alt="Question figure" className="mt-4 max-h-80 rounded-xl border border-line" />}
+                    {current.questionImageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setZoomImage(resolveAssetUrl(current.questionImageUrl))}
+                        className="mt-4 block max-w-full cursor-zoom-in rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        aria-label="Open question image larger"
+                        title="Click to enlarge"
+                      >
+                        <img
+                          src={resolveAssetUrl(current.questionImageUrl)}
+                          alt="Question figure"
+                          loading="lazy"
+                          onError={(e) => { e.currentTarget.style.display = 'none' }}
+                          className="max-h-80 w-auto max-w-full rounded-xl border border-line object-contain"
+                        />
+                      </button>
+                    )}
                   </div>
 
                   <div className="mt-6 grid gap-3" role="radiogroup" aria-label="Answer options">
@@ -726,6 +743,21 @@ export default function ExamPage() {
           mockTestTitle={attempt.testTitle}
         />
       )}
+
+      {/* Question image zoom */}
+      <Modal
+        open={!!zoomImage}
+        onOpenChange={(v) => !v && setZoomImage('')}
+        title="Question image"
+        size="xl"
+        footer={<Button variant="secondary" onClick={() => setZoomImage('')}>Close</Button>}
+      >
+        {zoomImage && (
+          <div className="flex justify-center rounded-xl border border-line bg-surface-2/40 p-3">
+            <img src={zoomImage} alt="Question figure" className="max-h-[75vh] w-auto max-w-full rounded-lg object-contain" />
+          </div>
+        )}
+      </Modal>
 
       {/* Submit confirmation */}
       <ConfirmDialog

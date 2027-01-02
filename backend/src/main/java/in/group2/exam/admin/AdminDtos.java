@@ -224,7 +224,13 @@ public final class AdminDtos {
 
     public record QuestionImageView(
             UUID id, String questionId, String imageUrl, String originalName, String contentType, long sizeBytes,
-            Instant createdAt, Instant updatedAt
+            String associationStatus, String errorMessage, int sortOrder, Instant createdAt, Instant updatedAt
+    ) {
+    }
+
+    public record QuestionImagePageView(
+            List<QuestionImageView> items, long total, int page, int size, int totalPages,
+            long linkedCount, long pendingCount, long errorCount
     ) {
     }
 

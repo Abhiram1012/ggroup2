@@ -20,7 +20,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react'
-import { api, getApiError } from '../../lib/api'
+import { api, getApiError, resolveAssetUrl } from '../../lib/api'
 import { useToast } from '../../components/toast'
 import type { BookmarkView, ExplanationView, ResultView, ReviewQuestion } from '../../lib/types'
 import { cn, formatDateTime, formatDuration, formatMs, num } from '../../lib/utils'
@@ -103,7 +103,7 @@ function ReviewCard({
       <div className="px-4 py-5 sm:px-5">
         <div className={cn(/[\u0C00-\u0C7F]/.test(q.questionText) && 'font-telugu')}>
           <p className="text-pretty text-[0.98rem] font-semibold leading-relaxed sm:text-base">{q.questionText}</p>
-          {q.questionImageUrl && <img src={q.questionImageUrl} alt="Question figure" className="mt-3 max-h-72 rounded-xl border border-line" />}
+          {q.questionImageUrl && <img src={resolveAssetUrl(q.questionImageUrl)} alt="Question figure" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} className="mt-3 max-h-72 w-auto max-w-full rounded-xl border border-line object-contain" />}
         </div>
 
         <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
