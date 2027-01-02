@@ -165,10 +165,9 @@ function ImportModal({ open, onOpenChange, courses, onDone, initialCourseId = ''
   })
 
   const commitMutation = useMutation({
-    mutationFn: async () => (await api.post<{ questionsCreated: number; questionsReused?: number; assignedToMockTest?: boolean }>(`/admin/questions/import/batches/${batch!.id}/commit`, { publish, addToMockTest: addToTest && !!batch?.mockTestId }, { timeout: 300000 })).data,
+    mutationFn: async () => (await api.post<{ questionsCreated: number; assignedToMockTest?: boolean }>(`/admin/questions/import/batches/${batch!.id}/commit`, { publish, addToMockTest: addToTest && !!batch?.mockTestId }, { timeout: 300000 })).data,
     onSuccess: (data) => {
-      const reused = data.questionsReused ? `, ${data.questionsReused} existing reused` : ''
-      toast.success('Import complete', `${data.questionsCreated} question(s) created${reused}${data.assignedToMockTest ? ', assigned to the mock test' : ''}.`)
+      toast.success('Import complete', `${data.questionsCreated} question(s) created${data.assignedToMockTest ? ', assigned to the mock test' : ''}.`)
       qc.invalidateQueries({ queryKey: ['admin-questions'] })
       qc.invalidateQueries({ queryKey: ['import-history'] })
       qc.invalidateQueries({ queryKey: ['admin-dashboard'] })
@@ -202,7 +201,7 @@ function ImportModal({ open, onOpenChange, courses, onDone, initialCourseId = ''
       open={open}
       onOpenChange={(v) => !previewMutation.isPending && !commitMutation.isPending && onOpenChange(v)}
       title={step === 'form' ? 'Import questions' : `Preview import — ${batch?.fileName || ''}`}
-      description={step === 'form' ? 'Upload an XLSX, CSV or JSON file built from the template. Nothing is saved until you review the preview and commit.' : 'Review valid rows, fix errors and commit the batch. Questions that already exist in the bank are reused.'}
+      description={step === 'form' ? 'Upload an XLSX, CSV or JSON file built from the template. Nothing is saved until you review the preview and commit.' : 'Review valid rows, fix errors and commit the batch.'}
       size="xl"
       footer={
         step === 'form' ? (
@@ -318,11 +317,10 @@ function ImportModal({ open, onOpenChange, courses, onDone, initialCourseId = ''
       ) : batch ? (
         <div className="space-y-4">
           {error && <Alert tone="danger" title="Batch problem">{error}</Alert>}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-3 gap-3">
             <div className="rounded-xl border border-line bg-surface-2/50 px-3.5 py-3"><p className="text-[0.65rem] font-bold uppercase tracking-[0.08em] text-muted">Total rows</p><p className="font-display mt-1 text-2xl font-semibold">{batch.totalRows}</p></div>
             <div className="rounded-xl border border-success/30 bg-success-soft/50 px-3.5 py-3"><p className="text-[0.65rem] font-bold uppercase tracking-[0.08em] text-success">Valid</p><p className="font-display mt-1 text-2xl font-semibold text-success">{batch.validRows}</p></div>
             <div className="rounded-xl border border-danger/30 bg-danger-soft/50 px-3.5 py-3"><p className="text-[0.65rem] font-bold uppercase tracking-[0.08em] text-danger">Errors</p><p className="font-display mt-1 text-2xl font-semibold text-danger">{batch.errorRows}</p></div>
-            <div className="rounded-xl border border-warning/30 bg-warning-soft/50 px-3.5 py-3"><p className="text-[0.65rem] font-bold uppercase tracking-[0.08em] text-warning">Duplicates</p><p className="font-display mt-1 text-2xl font-semibold text-warning">{batch.duplicateRows}</p></div>
           </div>
 
           {batch.status === 'PREVIEW' && (batch.sectionSummary || []).length > 0 && (
@@ -390,13 +388,12 @@ function ImportModal({ open, onOpenChange, courses, onDone, initialCourseId = ''
                         {r.section && <span className="text-muted"> · section {r.section}</span>}
                       </p>
                       {r.errors?.length > 0 && <p className="mt-1 text-[0.7rem] font-semibold text-danger">{r.errors.join(' · ')}</p>}
-                      {r.duplicate && <p className="mt-1 text-[0.7rem] font-semibold text-warning">This question appears more than once in the file.</p>}
                     </td>
                     <td className="align-top text-xs">{r.translatedQuestionText ? 'English + తెలుగు' : r.language || '—'}</td>
                     <td className="align-top text-xs font-bold">{r.correctOption || '—'}</td>
                     <td className="align-top text-xs">{prettyKey(r.difficulty || '—')}</td>
                     <td className="align-top">
-                      {r.valid ? <Badge tone="success">Valid</Badge> : r.duplicate ? <Badge tone="warning">Duplicate</Badge> : <Badge tone="danger">Error</Badge>}
+                      {r.valid ? <Badge tone="success">Valid</Badge> : <Badge tone="danger">Error</Badge>}
                     </td>
                     <td className="align-top text-right">
                       {batch.status === 'PREVIEW' && <Button variant="ghost" size="sm" onClick={() => openRowEdit(r)}><Pencil size={13} /> Fix</Button>}

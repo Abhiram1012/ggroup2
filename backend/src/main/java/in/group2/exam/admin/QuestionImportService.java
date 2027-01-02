@@ -9,8 +9,6 @@ import in.group2.exam.common.ApiException;
 import in.group2.exam.common.Enums.Difficulty;
 import in.group2.exam.common.Enums.ImportStatus;
 import in.group2.exam.common.Enums.QuestionStatus;
-import in.group2.exam.common.Hashing;
-import in.group2.exam.question.Question;
 import in.group2.exam.question.QuestionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -551,18 +549,9 @@ public class QuestionImportService {
             else if (!isValidImageUrl(imageUrl)) errors.add("Question image URL is not valid. Use a full URL starting with http:// or https://, or an uploaded /api/public/questions/image/ URL.");
         }
 
+        // Duplicate checking is disabled for imports. Every valid row is created as a new question on commit.
+        boolean duplicate = false;
         String hash = "";
-        if (errors.isEmpty()) {
-            StringBuilder sb = new StringBuilder(language).append('|').append(normalize(questionText));
-            for (String key : OPTION_KEYS) {
-                if (options.containsKey(key)) sb.append('|').append(key).append(':').append(normalize(options.get(key))).append(':').append(key.equals(correct) ? '1' : '0');
-            }
-            hash = Hashing.sha256(sb.toString());
-        }
-        // Identical questions that already exist in the bank are reused at commit time. Only repeat rows in the same file are blocked.
-        boolean duplicate = !hash.isEmpty() && hashesInBatch.contains(hash);
-        if (duplicate) errors.add("Duplicate question: this question appears more than once in this file.");
-        if (!hash.isEmpty()) hashesInBatch.add(hash);
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("rowNumber", rowNumber);
@@ -811,7 +800,6 @@ public class QuestionImportService {
         }
         List<UUID> createdIds = new ArrayList<>();
         List<UUID> primaryQuestionIds = new ArrayList<>();
-        int reusedCount = 0;
         Set<String> generatedIds = new HashSet<>();
         Map<String, UUID> topicCache = new HashMap<>();
         Map<UUID, Subject> subjectCache = new HashMap<>();
@@ -836,38 +824,20 @@ public class QuestionImportService {
                 String text = val(row, "option" + key);
                 if (!text.isBlank()) options.add(new OptionRequest(key, text, null, key.equals(correct)));
             }
-            UUID questionGroupId;
-            String generatedQuestionId;
-            String contentHash = val(row, "contentHash");
-            // If the same approved question already exists in the bank, reuse it instead of creating a duplicate.
-            Question existingEn = contentHash.isBlank() ? null : questionRepository
-                    .findFirstByContentHashAndDeletedAtIsNullOrderByCreatedAtAsc(contentHash)
-                    .filter(e -> e.getStatus() == QuestionStatus.APPROVED)
-                    .orElse(null);
-            if (existingEn != null) {
-                questionGroupId = existingEn.getQuestionGroupId();
-                generatedQuestionId = existingEn.getSourceRef() == null || existingEn.getSourceRef().isBlank()
-                        ? generateQuestionId(generatedIds) : existingEn.getSourceRef();
-                primaryQuestionIds.add(existingEn.getId());
-                reusedCount++;
-            } else {
-                generatedQuestionId = generateQuestionId(generatedIds);
-                QuestionRequest q = new QuestionRequest(subject.getId(), topicId, (UUID) null, val(row, "language"), val(row, "questionText"),
-                        val(row, "questionImageUrl").isBlank() ? null : val(row, "questionImageUrl"), Difficulty.valueOf(val(row, "difficulty")),
-                        new BigDecimal(val(row, "marks")), new BigDecimal(val(row, "negativeMarks")), generatedQuestionId,
-                        val(row, "explanation").isBlank() ? null : val(row, "explanation"),
-                        request.publish() ? QuestionStatus.APPROVED : QuestionStatus.DRAFT, options, true);
-                QuestionAdminView created = adminContentService.createQuestion(actor, q);
-                createdIds.add(created.id());
-                primaryQuestionIds.add(created.id());
-                questionGroupId = created.questionGroupId();
-            }
+            String generatedQuestionId = generateQuestionId(generatedIds);
+            // allowDuplicate is true so import never fails when a question already exists in the bank.
+            QuestionRequest q = new QuestionRequest(subject.getId(), topicId, (UUID) null, val(row, "language"), val(row, "questionText"),
+                    val(row, "questionImageUrl").isBlank() ? null : val(row, "questionImageUrl"), Difficulty.valueOf(val(row, "difficulty")),
+                    new BigDecimal(val(row, "marks")), new BigDecimal(val(row, "negativeMarks")), generatedQuestionId,
+                    val(row, "explanation").isBlank() ? null : val(row, "explanation"),
+                    request.publish() ? QuestionStatus.APPROVED : QuestionStatus.DRAFT, options, true);
+            QuestionAdminView created = adminContentService.createQuestion(actor, q);
+            createdIds.add(created.id());
+            primaryQuestionIds.add(created.id());
+            UUID questionGroupId = created.questionGroupId();
 
             String translatedText = val(row, "translatedQuestionText");
-            boolean hasTranslation = !translatedText.isBlank() && questionRepository
-                    .findByQuestionGroupIdAndDeletedAtIsNull(questionGroupId).stream()
-                    .noneMatch(x -> "te".equalsIgnoreCase(x.getLanguage()));
-            if (hasTranslation) {
+            if (!translatedText.isBlank()) {
                 List<OptionRequest> translatedOptions = new ArrayList<>();
                 for (String key : OPTION_KEYS) {
                     String text = val(row, "translatedOption" + key);
@@ -893,11 +863,10 @@ public class QuestionImportService {
         batch.setCommittedAt(Instant.now());
         batchRepository.save(batch);
         auditService.log(actor.getId(), actor.getEmail(), "IMPORT_COMMIT", "QUESTION_IMPORT_BATCH", batchId.toString(),
-                Map.of("questionsCreated", createdIds.size(), "questionsReused", reusedCount, "published", request.publish(), "assignedToTest", assigned, "mockTestId", batch.getMockTestId() == null ? "" : batch.getMockTestId().toString()));
+                Map.of("questionsCreated", createdIds.size(), "published", request.publish(), "assignedToTest", assigned, "mockTestId", batch.getMockTestId() == null ? "" : batch.getMockTestId().toString()));
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("batch", view(batch));
         result.put("questionsCreated", createdIds.size());
-        result.put("questionsReused", reusedCount);
         result.put("questionIds", createdIds);
         result.put("published", request.publish());
         result.put("assignedToMockTest", assigned);
