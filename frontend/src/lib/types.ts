@@ -772,6 +772,15 @@ export interface ImportReportRow {
   status: 'OK' | 'ERROR' | 'DUPLICATE'
 }
 
+export interface ImportSectionSummary {
+  subjectId: string
+  name: string
+  required: number
+  uploaded: number
+  difference: number
+  status: 'COMPLETE' | 'INSUFFICIENT' | 'EXCESS'
+}
+
 export interface ImportBatch {
   id: string
   fileName: string
@@ -786,8 +795,21 @@ export interface ImportBatch {
   duplicateRows: number
   rows: ImportRow[]
   report: ImportReportRow[]
+  sectionSummary?: ImportSectionSummary[]
+  sectionValid?: boolean
   createdAt: string
   committedAt?: string
+}
+
+export interface QuestionImage {
+  id: string
+  questionId: string
+  imageUrl: string
+  originalName?: string
+  contentType?: string
+  sizeBytes: number
+  createdAt: string
+  updatedAt: string
 }
 
 export interface PdfUploadResult {

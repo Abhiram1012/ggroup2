@@ -11,6 +11,7 @@ import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
@@ -120,6 +121,28 @@ public class StorageService {
             record.setStorageProvider("LOCAL");
         }
         return uploadedFileRepository.save(record);
+    }
+
+    /** Removes a stored object. Missing objects are ignored. */
+    public void delete(UploadedFile file) {
+        if (file == null) return;
+        if ("S3".equalsIgnoreCase(file.getStorageProvider())) {
+            String bucket = properties.getStorage().getS3Bucket();
+            if (bucket == null || bucket.isBlank()) return;
+            try (S3Client client = s3()) {
+                client.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(file.getStorageKey()).build());
+            } catch (Exception ex) {
+                log.warn("S3 delete failed for {}: {}", file.getStorageKey(), ex.getMessage());
+            }
+            return;
+        }
+        try {
+            Path base = localBase();
+            Path target = base.resolve(file.getStorageKey()).normalize();
+            if (target.startsWith(base)) Files.deleteIfExists(target);
+        } catch (Exception ex) {
+            log.warn("Local file delete failed for {}: {}", file.getStorageKey(), ex.getMessage());
+        }
     }
 
     public byte[] load(UploadedFile file) {

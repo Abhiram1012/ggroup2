@@ -101,7 +101,7 @@ function cleanImportRow(row: ImportRow): Record<string, string> {
   }
 }
 
-function ImportModal({ open, onOpenChange, courses, onDone }: { open: boolean; onOpenChange: (v: boolean) => void; courses: AdminCourse[]; onDone: () => void }) {
+function ImportModal({ open, onOpenChange, courses, onDone, initialCourseId = '', initialMockTestId = '' }: { open: boolean; onOpenChange: (v: boolean) => void; courses: AdminCourse[]; onDone: () => void; initialCourseId?: string; initialMockTestId?: string }) {
   const toast = useToast()
   const qc = useQueryClient()
   const [step, setStep] = useState<'form' | 'preview'>('form')
@@ -122,7 +122,8 @@ function ImportModal({ open, onOpenChange, courses, onDone }: { open: boolean; o
   useEffect(() => {
     if (open) {
       setStep('form'); setFile(null); setError(''); setBatch(null); setEditRow(null)
-      setCourseId(courses[0]?.id || ''); setSubjectId(''); setTopicId(''); setMockTestId('')
+      setCourseId(initialCourseId || courses[0]?.id || ''); setSubjectId(''); setTopicId(''); setMockTestId(initialMockTestId || '')
+      setPublish(true); setAddToTest(true)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
@@ -212,7 +213,7 @@ function ImportModal({ open, onOpenChange, courses, onDone }: { open: boolean; o
           <>
             <Button variant="secondary" onClick={() => { setStep('form'); setBatch(null); setError('') }} disabled={commitMutation.isPending}>Back to file</Button>
             {batch?.status === 'PREVIEW' ? (
-              <Button loading={commitMutation.isPending} disabled={!batch || batch.errorRows > 0 || batch.validRows === 0} onClick={() => { setError(''); commitMutation.mutate() }}>
+              <Button loading={commitMutation.isPending} disabled={!batch || batch.errorRows > 0 || batch.validRows === 0 || batch.sectionValid === false} onClick={() => { setError(''); commitMutation.mutate() }}>
                 <CheckCircle2 size={15} /> Commit {batch?.validRows ?? 0} question{batch?.validRows === 1 ? '' : 's'}
               </Button>
             ) : (
@@ -323,6 +324,39 @@ function ImportModal({ open, onOpenChange, courses, onDone }: { open: boolean; o
             <div className="rounded-xl border border-warning/30 bg-warning-soft/50 px-3.5 py-3"><p className="text-[0.65rem] font-bold uppercase tracking-[0.08em] text-warning">Duplicates</p><p className="font-display mt-1 text-2xl font-semibold text-warning">{batch.duplicateRows}</p></div>
           </div>
 
+          {batch.mockTestId && batch.status === 'PREVIEW' && (
+            (batch.sectionSummary || []).length > 0 ? (
+              <div className="rounded-2xl border border-line bg-surface-2/40 p-4">
+                <p className="text-sm font-bold">Category allocation</p>
+                <p className="mb-2 text-xs text-muted">Uploaded questions against the mock test category targets. The commit is allowed only when every category is complete.</p>
+                <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+                  <table className="table-base">
+                    <thead><tr><th>Category</th><th className="text-right">Required</th><th className="text-right">Uploaded</th><th>Status</th></tr></thead>
+                    <tbody>
+                      {(batch.sectionSummary || []).map((row) => (
+                        <tr key={row.subjectId} className={row.status === 'INSUFFICIENT' ? 'bg-warning-soft/40' : row.status === 'EXCESS' ? 'bg-danger-soft/30' : undefined}>
+                          <td className="text-xs font-bold">{row.name}</td>
+                          <td className="text-right text-xs">{row.required}</td>
+                          <td className="text-right text-xs font-bold">{row.uploaded}</td>
+                          <td>
+                            <Badge tone={row.status === 'COMPLETE' ? 'success' : row.status === 'INSUFFICIENT' ? 'warning' : 'danger'}>
+                              {row.status === 'COMPLETE' ? 'Complete' : row.status === 'INSUFFICIENT' ? 'Insufficient' : 'Excess'}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {batch.sectionValid === false && (
+                  <p className="mt-2 text-xs font-semibold text-danger">Fix the categories marked Insufficient or Excess, then upload the corrected file again. Nothing is committed until every category matches.</p>
+                )}
+              </div>
+            ) : (
+              <Alert tone="info">This mock test has no category allocation yet. Set section targets in Mock Tests → Edit to validate categories during import.</Alert>
+            )
+          )}
+
           {batch.status === 'PREVIEW' && (
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-line bg-surface-2/40 px-4 py-3">
               <Switch checked={publish} onCheckedChange={(v) => { setPublish(v); if (!v) setAddToTest(false) }} label="Approve & publish on commit" />
@@ -412,6 +446,9 @@ function ImportModal({ open, onOpenChange, courses, onDone }: { open: boolean; o
               <Field label="Question text" htmlFor="ir-text" required>
                 <Textarea id="ir-text" rows={3} value={rowDraft.questionText || ''} onChange={(e) => setRowDraft({ ...rowDraft, questionText: e.target.value })} maxLength={6000} />
               </Field>
+              <Field label="Question image URL" htmlFor="ir-img" hint="Optional. Paste an image URL from Question Images, or leave empty for a text-only question.">
+                <Input id="ir-img" value={rowDraft.questionImageUrl || ''} onChange={(e) => setRowDraft({ ...rowDraft, questionImageUrl: e.target.value })} maxLength={1000} placeholder="https://…" />
+              </Field>
               <div className="grid gap-3 sm:grid-cols-2">
                 {(['A', 'B', 'C', 'D', 'E', 'F'] as const).map((k) => (
                   <Field key={k} label={`Option ${k}${k === 'E' || k === 'F' ? ' (optional)' : ''}`} htmlFor={`ir-opt-${k}`}>
@@ -471,6 +508,8 @@ export default function AdminQuestionsPage() {
   const [editorError, setEditorError] = useState('')
   const [archiveTarget, setArchiveTarget] = useState<AdminQuestion | null>(null)
   const [importOpen, setImportOpen] = useState(false)
+  const [importPreset, setImportPreset] = useState({ courseId: '', mockTestId: '' })
+  const importHandledRef = useRef('')
 
   const coursesQuery = useQuery({ queryKey: ['admin-courses'], queryFn: async () => (await api.get<AdminCourse[]>('/admin/courses')).data, enabled: canView })
   const filterTestsQuery = useQuery({
@@ -575,6 +614,21 @@ export default function AdminQuestionsPage() {
       setSearchParams(next, { replace: true })
     }
   }
+
+  // Open the import wizard with a preselected course and mock test when coming from the Mock Tests page.
+  useEffect(() => {
+    if (searchParams.get('import') !== '1') return
+    const courseParam = searchParams.get('courseId') || ''
+    const testParam = searchParams.get('mockTestId') || ''
+    const key = `${courseParam}|${testParam}`
+    if (importHandledRef.current === key) return
+    importHandledRef.current = key
+    setImportPreset({ courseId: courseParam, mockTestId: testParam })
+    setImportOpen(true)
+    const next = new URLSearchParams(searchParams)
+    next.delete('import'); next.delete('courseId'); next.delete('mockTestId')
+    setSearchParams(next, { replace: true })
+  }, [searchParams, setSearchParams])
 
   // Open the reported question directly when coming from the issues dashboard.
   useEffect(() => {
@@ -949,7 +1003,7 @@ export default function AdminQuestionsPage() {
         </div>
       </Modal>
 
-      <ImportModal open={importOpen} onOpenChange={setImportOpen} courses={courses} onDone={() => qc.invalidateQueries({ queryKey: ['admin-questions'] })} />
+      <ImportModal open={importOpen} onOpenChange={setImportOpen} courses={courses} initialCourseId={importPreset.courseId} initialMockTestId={importPreset.mockTestId} onDone={() => qc.invalidateQueries({ queryKey: ['admin-questions'] })} />
 
       <ConfirmDialog
         open={!!archiveTarget}

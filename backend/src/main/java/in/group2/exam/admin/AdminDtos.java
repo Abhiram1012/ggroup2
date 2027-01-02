@@ -218,7 +218,13 @@ public final class AdminDtos {
     public record ImportBatchView(
             UUID id, String fileName, String status, UUID courseId, UUID subjectId, UUID topicId, UUID mockTestId, int totalRows,
             int validRows, int errorRows, int duplicateRows, List<Map<String, Object>> rows, List<Map<String, Object>> report,
-            Instant createdAt, Instant committedAt
+            List<Map<String, Object>> sectionSummary, boolean sectionValid, Instant createdAt, Instant committedAt
+    ) {
+    }
+
+    public record QuestionImageView(
+            UUID id, String questionId, String imageUrl, String originalName, String contentType, long sizeBytes,
+            Instant createdAt, Instant updatedAt
     ) {
     }
 

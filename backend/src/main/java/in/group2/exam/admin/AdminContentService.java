@@ -597,6 +597,19 @@ public class AdminContentService {
         return Hashing.sha256(sb.toString());
     }
 
+    private static void validateImageUrl(String value, String label) {
+        if (value == null || value.isBlank()) return;
+        String v = value.trim();
+        if (v.startsWith("/api/public/questions/image/")) return;
+        try {
+            java.net.URI uri = java.net.URI.create(v);
+            String scheme = uri.getScheme();
+            if (("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) && uri.getHost() != null && !uri.getHost().isBlank()) return;
+        } catch (Exception ignored) {
+        }
+        throw ApiException.badRequest("INVALID_IMAGE_URL", label + " is not valid. Use a full URL starting with http:// or https://, or an uploaded image URL.");
+    }
+
     private List<OptionRequest> validateOptions(List<OptionRequest> options) {
         List<OptionRequest> normalized = options.stream().map(o -> new OptionRequest(o.key().trim().toUpperCase(), o.text().trim(), o.imageUrl(), o.correct()))
                 .sorted(Comparator.comparing(OptionRequest::key)).toList();
@@ -604,6 +617,7 @@ public class AdminContentService {
         int correct = 0;
         for (OptionRequest o : normalized) {
             if (!keys.add(o.key())) throw ApiException.badRequest("DUPLICATE_OPTION_KEY", "Option keys must be unique.");
+            validateImageUrl(o.imageUrl(), "Option image URL");
             if (o.correct()) correct++;
         }
         if (correct != 1) throw ApiException.badRequest("EXACTLY_ONE_CORRECT", "Mark exactly one option as the correct answer.");
@@ -661,6 +675,7 @@ public class AdminContentService {
     }
 
     private void validateQuestionReferences(QuestionRequest req) {
+        validateImageUrl(req.questionImageUrl(), "Question image URL");
         subjectRepository.findByIdAndDeletedAtIsNull(req.subjectId()).orElseThrow(() -> ApiException.badRequest("SUBJECT_NOT_FOUND", "Selected subject was not found."));
         if (req.topicId() != null) {
             Topic topic = topicRepository.findByIdAndDeletedAtIsNull(req.topicId()).orElseThrow(() -> ApiException.badRequest("TOPIC_NOT_FOUND", "Selected topic was not found."));

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, CheckSquare, ImagePlus, ListChecks, Pencil, Plus, Search, Square, Trash2, X } from 'lucide-react'
+import { Archive, CheckSquare, FileUp, ListChecks, Pencil, Plus, Search, Square, X } from 'lucide-react'
 import { api, getApiError } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { useToast } from '../../components/toast'
@@ -58,27 +59,6 @@ function StatusPill({ published }: { published: boolean }) {
 }
 
 interface TestSubject { id: string; courseId: string; name: string; sortOrder: number }
-interface TestTopic { id: string; subjectId: string; name: string }
-interface NewQuestionDraft {
-  subjectId: string
-  topicId: string
-  language: string
-  questionText: string
-  questionImageUrl: string
-  difficulty: 'EASY' | 'MEDIUM' | 'HARD'
-  explanation: string
-  options: { key: string; text: string; imageUrl: string; correct: boolean }[]
-}
-
-const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
-
-function emptyNewQuestion(): NewQuestionDraft {
-  return {
-    subjectId: '', topicId: '', language: 'en', questionText: '', questionImageUrl: '', difficulty: 'MEDIUM', explanation: '',
-    options: LETTERS.slice(0, 4).map((key, i) => ({ key, text: '', imageUrl: '', correct: i === 0 })),
-  }
-}
-
 function mockTestPayload(t: TestCard, overrides: { questionCount?: number } = {}) {
   return {
     courseId: t.courseId, testSeriesId: t.testSeriesId || undefined, title: t.title, description: t.description || undefined,
@@ -92,6 +72,7 @@ function mockTestPayload(t: TestCard, overrides: { questionCount?: number } = {}
 export default function AdminTestsPage() {
   const toast = useToast()
   const qc = useQueryClient()
+  const navigate = useNavigate()
   const { can } = useAuth()
   const canTest = can('TEST_MANAGE')
   const canView = canTest || can('QUESTION_MANAGE')
@@ -111,15 +92,6 @@ export default function AdminTestsPage() {
   const [assignTest, setAssignTest] = useState<TestCard | null>(null)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [questionSearch, setQuestionSearch] = useState('')
-
-  const [addTest, setAddTest] = useState<TestCard | null>(null)
-  const [addMode, setAddMode] = useState<'pick' | 'new'>('pick')
-  const [addSelectedIds, setAddSelectedIds] = useState<Set<string>>(new Set())
-  const [addSearch, setAddSearch] = useState('')
-  const [addSubjectFilter, setAddSubjectFilter] = useState('')
-  const [addUpdateCount, setAddUpdateCount] = useState(true)
-  const [newQ, setNewQ] = useState<NewQuestionDraft>(emptyNewQuestion())
-  const [newQError, setNewQError] = useState('')
 
   const coursesQuery = useQuery({ queryKey: ['admin-courses'], queryFn: async () => (await api.get<AdminCourse[]>('/admin/courses')).data })
   useEffect(() => {
@@ -238,158 +210,6 @@ export default function AdminTestsPage() {
     },
     onError: (err) => toast.error('Could not assign questions', getApiError(err).message),
   })
-
-  /* ----- add questions (pick or create) ----- */
-  const addSubjectsQuery = useQuery({
-    queryKey: ['admin-subjects', addTest?.courseId],
-    queryFn: async () => (await api.get<TestSubject[]>('/admin/subjects', { params: { courseId: addTest!.courseId } })).data,
-    enabled: !!addTest,
-  })
-  const addTopicsQuery = useQuery({
-    queryKey: ['admin-topics', newQ.subjectId],
-    queryFn: async () => (await api.get<TestTopic[]>('/admin/topics', { params: { subjectId: newQ.subjectId } })).data,
-    enabled: !!newQ.subjectId,
-  })
-  const addAssignedQuery = useQuery({
-    queryKey: ['assigned-questions', addTest?.id],
-    queryFn: async () => (await api.get<{ questionIds: string[] }>(`/admin/mock-tests/${addTest!.id}/questions`)).data,
-    enabled: !!addTest,
-  })
-  const addBankQuery = useQuery({
-    queryKey: ['admin-questions-pick', addTest?.courseId],
-    queryFn: async () => (await api.get<AdminQuestion[]>('/admin/questions', { params: { courseId: addTest!.courseId } })).data,
-    enabled: !!addTest,
-  })
-
-  const addBank = addBankQuery.data || []
-  const addAssigned = addAssignedQuery.data?.questionIds || []
-  const addSubjects = addSubjectsQuery.data || []
-  const addSubjectStats = useMemo(() => addSubjects.map((s) => {
-    const assignedCount = addBank.filter((q) => q.status === 'APPROVED' && q.subjectId === s.id && addAssigned.includes(q.id)).length
-    const target = Number(addTest?.sectionTargets?.[s.id] || 0)
-    return { ...s, assignedCount, target, remaining: Math.max(0, target - assignedCount) }
-  }), [addSubjects, addBank, addAssigned, addTest])
-  const addPick = useMemo(() => {
-    const existing = new Set(addAssigned)
-    const q = addSearch.trim().toLowerCase()
-    return addBank.filter((item) => item.status === 'APPROVED' && !existing.has(item.id))
-      .filter((item) => !addSubjectFilter || item.subjectId === addSubjectFilter)
-      .filter((item) => !q || item.questionText.toLowerCase().includes(q) || item.subjectName.toLowerCase().includes(q) || (item.topicName || '').toLowerCase().includes(q))
-  }, [addBank, addAssigned, addSubjectFilter, addSearch])
-  const addConfiguredCount = addTest?.configuredQuestionCount ?? addTest?.questionCount ?? 0
-  const addNewTotal = addAssigned.length + addSelectedIds.size
-
-  const appendToTest = async (t: TestCard, extraIds: string[]) => {
-    const existing = (await api.get<{ questionIds: string[] }>(`/admin/mock-tests/${t.id}/questions`)).data.questionIds || []
-    const merged = [...existing]
-    for (const id of extraIds) if (!merged.includes(id)) merged.push(id)
-    await api.put(`/admin/mock-tests/${t.id}/questions`, { questionIds: merged })
-    if (addUpdateCount && merged.length !== (t.configuredQuestionCount ?? t.questionCount)) {
-      await api.put(`/admin/mock-tests/${t.id}`, mockTestPayload(t, { questionCount: merged.length }))
-    }
-    return merged.length
-  }
-
-  const addPickMutation = useMutation({
-    mutationFn: async () => {
-      const t = addTest!
-      const total = await appendToTest(t, [...addSelectedIds])
-      return { added: addSelectedIds.size, total }
-    },
-    onSuccess: (res) => {
-      toast.success('Questions added', `${res.added} question(s) added. The test now has ${res.total} question(s).`)
-      qc.invalidateQueries({ queryKey: ['assigned-questions', addTest?.id] })
-      qc.invalidateQueries({ queryKey: ['admin-mock-tests', courseId] })
-      qc.invalidateQueries({ queryKey: ['admin-dashboard'] })
-      setAddTest(null)
-    },
-    onError: (err) => toast.error('Could not add questions', getApiError(err).message),
-  })
-
-  const addNewMutation = useMutation({
-    mutationFn: async () => {
-      const t = addTest!
-      setNewQError('')
-      if (!newQ.subjectId) throw new Error('Choose a subject.')
-      if (newQ.questionText.trim().length < 10) throw new Error('Question text must be at least 10 characters.')
-      const options = newQ.options.filter((o) => o.text.trim().length > 0).map((o, i) => ({
-        key: LETTERS[i], text: o.text.trim(), imageUrl: o.imageUrl.trim() || undefined, correct: o.correct,
-      }))
-      if (options.length < 4) throw new Error('Enter text for at least four options (A-D).')
-      if (options.filter((o) => o.correct).length !== 1) throw new Error('Mark exactly one option as the correct answer.')
-      const payload = {
-        subjectId: newQ.subjectId, topicId: newQ.topicId || undefined, language: newQ.language,
-        questionText: newQ.questionText.trim(), questionImageUrl: newQ.questionImageUrl.trim() || undefined,
-        difficulty: newQ.difficulty, marks: t.marksPerCorrect, negativeMarks: t.negativeMarks,
-        explanation: newQ.explanation.trim() || undefined, status: 'APPROVED', options, allowDuplicate: false,
-      }
-      const created = (await api.post<{ id: string }>('/admin/questions', payload)).data
-      const total = await appendToTest(t, [created.id])
-      return { total }
-    },
-    onSuccess: (res) => {
-      toast.success('Question saved and added', `The test now has ${res.total} question(s).`)
-      qc.invalidateQueries({ queryKey: ['admin-questions'] })
-      qc.invalidateQueries({ queryKey: ['assigned-questions', addTest?.id] })
-      qc.invalidateQueries({ queryKey: ['admin-mock-tests', courseId] })
-      qc.invalidateQueries({ queryKey: ['admin-dashboard'] })
-      setNewQ((d) => ({ ...emptyNewQuestion(), subjectId: d.subjectId, topicId: d.topicId, language: d.language, difficulty: d.difficulty }))
-      setAddMode('pick')
-    },
-    onError: (err) => setNewQError(getApiError(err).message || (err as Error).message),
-  })
-
-  const openAddQuestions = (t: TestCard) => {
-    setAddTest(t)
-    setAddMode('pick')
-    setAddSelectedIds(new Set())
-    setAddSearch('')
-    setAddSubjectFilter('')
-    setAddUpdateCount(true)
-    setNewQ(emptyNewQuestion())
-    setNewQError('')
-  }
-  const closeAddQuestions = () => {
-    if (addPickMutation.isPending || addNewMutation.isPending) return
-    setAddTest(null)
-  }
-  const toggleAddPick = (id: string) => {
-    setAddSelectedIds((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  }
-  const changeNewQSubject = (subjectId: string) => {
-    setNewQ((d) => ({ ...d, subjectId, topicId: '' }))
-  }
-  const uploadNewQImage = async (file: File) => {
-    try {
-      const form = new FormData()
-      form.append('file', file)
-      const res = await api.post<{ url: string }>('/admin/questions/image', form, { headers: { 'Content-Type': 'multipart/form-data' } })
-      setNewQ((d) => ({ ...d, questionImageUrl: res.data.url }))
-      toast.success('Image uploaded', 'The image URL was filled in for you.')
-    } catch (err) {
-      setNewQError(getApiError(err).message)
-    }
-  }
-  const setNewQOption = (idx: number, patch: Partial<NewQuestionDraft['options'][number]>) => {
-    setNewQ((d) => ({ ...d, options: d.options.map((o, i) => i === idx ? { ...o, ...patch } : o) }))
-  }
-  const chooseNewQCorrect = (idx: number) => {
-    setNewQ((d) => ({ ...d, options: d.options.map((o, i) => ({ ...o, correct: i === idx })) }))
-  }
-  const addNewQOption = () => {
-    setNewQ((d) => d.options.length >= 6 ? d : { ...d, options: [...d.options, { key: LETTERS[d.options.length], text: '', imageUrl: '', correct: false }] })
-  }
-  const removeNewQOption = (idx: number) => {
-    setNewQ((d) => {
-      if (d.options.length <= 4) return d
-      return { ...d, options: d.options.filter((_, i) => i !== idx).map((o, i) => ({ ...o, key: LETTERS[i] })) }
-    })
-  }
 
   const openNewTest = () => {
     setEditingTest(null)
@@ -564,7 +384,7 @@ export default function AdminTestsPage() {
                               <div className="flex flex-wrap justify-end gap-1">
                                 {canTest && <Button variant="ghost" size="sm" onClick={() => openEditTest(t)}><Pencil size={13} /> Edit</Button>}
                                 <Button variant="secondary" size="sm" onClick={() => { setQuestionSearch(''); setAssignTest(t) }}>Questions ({t.assignedQuestions})</Button>
-                                <Button variant="secondary" size="sm" onClick={() => openAddQuestions(t)}><Plus size={13} /> Add questions</Button>
+                                <Button variant="secondary" size="sm" onClick={() => navigate(`/admin/questions?import=1&courseId=${encodeURIComponent(t.courseId)}&mockTestId=${encodeURIComponent(t.id)}`)}><FileUp size={13} /> Import questions</Button>
                                 {canTest && <Button variant="ghost" size="sm" onClick={() => setArchiveTest(t)}><Archive size={13} /></Button>}
                               </div>
                             </td>
@@ -763,201 +583,6 @@ export default function AdminTestsPage() {
             </div>
           </div>
         )}
-      </Modal>
-
-      {/* ----- Add questions modal ----- */}
-      <Modal
-        open={!!addTest}
-        onOpenChange={(v) => !v && closeAddQuestions()}
-        title={addTest ? `Add questions to ${addTest.title}` : 'Add questions'}
-        description={addTest ? `Assigned ${addAssigned.length} of ${addConfiguredCount}. Pick approved questions from the bank, or create a new question with an image.` : undefined}
-        size="xl"
-        footer={addMode === 'pick' ? (
-          <>
-            <span className="mr-auto text-xs font-semibold text-muted">{addSelectedIds.size} selected</span>
-            <Button variant="secondary" onClick={closeAddQuestions} disabled={addPickMutation.isPending}>Cancel</Button>
-            <Button loading={addPickMutation.isPending} disabled={addSelectedIds.size === 0 || addAssignedQuery.isLoading} onClick={() => addPickMutation.mutate()}><CheckSquare size={15} /> Add {addSelectedIds.size} to test</Button>
-          </>
-        ) : (
-          <>
-            <Button variant="secondary" className="mr-auto" onClick={() => { setAddMode('pick'); setNewQError('') }} disabled={addNewMutation.isPending}>Back to pick</Button>
-            <Button variant="secondary" onClick={closeAddQuestions} disabled={addNewMutation.isPending}>Cancel</Button>
-            <Button loading={addNewMutation.isPending} onClick={() => { setNewQError(''); addNewMutation.mutate() }}><Plus size={15} /> Save &amp; add to test</Button>
-          </>
-        )}
-      >
-        <div className="space-y-4">
-          {addSubjectStats.some((s) => s.target > 0) ? (
-            <div className="rounded-2xl border border-line bg-surface-2/40 p-4">
-              <p className="text-sm font-bold">Section targets</p>
-              <p className="mb-2 text-xs text-muted">Assigned questions for each subject against its target.</p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {addSubjectStats.filter((s) => s.target > 0 || s.assignedCount > 0).map((s) => (
-                  <div key={s.id} className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs">
-                    <span className="font-semibold">{s.name}</span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="font-bold">{s.assignedCount}{s.target > 0 ? ` / ${s.target}` : ''}</span>
-                      {s.target > 0 && (s.remaining > 0
-                        ? <Badge tone="warning">{s.remaining} remaining</Badge>
-                        : <Badge tone="success">Complete</Badge>)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              {addSubjectStats.some((s) => s.remaining > 0) && (
-                <p className="mt-2 text-xs font-semibold text-warning">
-                  Still needed: {addSubjectStats.filter((s) => s.remaining > 0).map((s) => `${s.name} ${s.remaining}`).join(', ')}.
-                </p>
-              )}
-            </div>
-          ) : (
-            <Alert tone="info">No section targets are set for this test. Use Edit to set subject targets and see how many questions are still needed for each subject.</Alert>
-          )}
-
-          <div className="flex flex-wrap gap-2">
-            <Button variant={addMode === 'pick' ? 'primary' : 'secondary'} size="sm" onClick={() => setAddMode('pick')}>Pick existing questions</Button>
-            <Button variant={addMode === 'new' ? 'primary' : 'secondary'} size="sm" onClick={() => setAddMode('new')}><ImagePlus size={14} /> Create new question</Button>
-          </div>
-
-          {addMode === 'pick' ? (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-end gap-2">
-                <div className="w-full sm:w-64">
-                  <label className="label" htmlFor="add-subject-filter">Subject</label>
-                  <Select id="add-subject-filter" value={addSubjectFilter} onChange={(e) => setAddSubjectFilter(e.target.value)}>
-                    <option value="">All subjects</option>
-                    {addSubjectStats.map((s) => <option key={s.id} value={s.id}>{s.name}{s.target > 0 ? ` (${s.remaining} remaining)` : ''}</option>)}
-                  </Select>
-                </div>
-                <div className="relative min-w-[12rem] flex-1">
-                  <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-                  <Input value={addSearch} onChange={(e) => setAddSearch(e.target.value)} placeholder="Search question text, subject or topic…" className="pl-9" aria-label="Search questions to add" />
-                </div>
-                <Button variant="secondary" size="sm" onClick={() => setAddSelectedIds(new Set(addPick.map((q) => q.id)))}>Select all shown</Button>
-                <Button variant="ghost" size="sm" onClick={() => setAddSelectedIds(new Set())}><X size={13} /> Clear</Button>
-              </div>
-              <p className="text-xs text-muted">Showing {addPick.length} approved question(s) that are not yet in this test.</p>
-              {addAssignedQuery.isLoading || addBankQuery.isLoading ? (
-                <PageLoader label="Loading question bank…" />
-              ) : addAssignedQuery.isError || addBankQuery.isError ? (
-                <Alert tone="danger" title="Could not load questions">{getApiError(addAssignedQuery.error || addBankQuery.error).message}</Alert>
-              ) : addPick.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-line-strong px-4 py-8 text-center text-sm text-muted">
-                  {addBank.length === 0 ? 'No questions exist for this course yet. Use Create new question to add one.' : 'No unassigned questions match. Change the subject or search.'}
-                </div>
-              ) : (
-                <div className="max-h-[22rem] space-y-2 overflow-y-auto pr-1">
-                  {addPick.map((q) => {
-                    const checked = addSelectedIds.has(q.id)
-                    return (
-                      <button
-                        key={q.id}
-                        type="button"
-                        onClick={() => toggleAddPick(q.id)}
-                        className={cn('flex w-full items-start gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors', checked ? 'border-primary bg-primary-soft/40' : 'border-line bg-surface hover:bg-surface-2/50')}
-                        aria-pressed={checked}
-                      >
-                        <span className={cn('mt-0.5 shrink-0', checked ? 'text-primary' : 'text-muted')}>{checked ? <CheckSquare size={17} /> : <Square size={17} />}</span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold leading-relaxed">{q.questionText}</span>
-                          <span className="mt-1.5 flex flex-wrap gap-1.5">
-                            <Badge tone="neutral">{q.subjectName}</Badge>
-                            {q.topicName && <Badge tone="neutral">{q.topicName}</Badge>}
-                            {q.questionImageUrl && <Badge tone="accent">Image</Badge>}
-                            <Badge tone="neutral">{q.language === 'te' ? 'తెలుగు' : 'English'}</Badge>
-                            <Badge tone="neutral">+{num(q.marks)} / −{num(q.negativeMarks)}</Badge>
-                          </span>
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
-              {addNewTotal !== addConfiguredCount && (
-                <Switch checked={addUpdateCount} onCheckedChange={setAddUpdateCount} label={`Set question count to ${addNewTotal} after adding`} />
-              )}
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {newQError && <Alert tone="danger">{newQError}</Alert>}
-              <div className="grid gap-4 sm:grid-cols-3">
-                <Field label="Subject" htmlFor="nq-subject" required>
-                  <Select id="nq-subject" value={newQ.subjectId} onChange={(e) => changeNewQSubject(e.target.value)}>
-                    <option value="">Select subject…</option>
-                    {addSubjectStats.map((s) => <option key={s.id} value={s.id}>{s.name}{s.target > 0 ? ` (${s.remaining} remaining)` : ''}</option>)}
-                  </Select>
-                </Field>
-                <Field label="Topic" htmlFor="nq-topic">
-                  <Select id="nq-topic" value={newQ.topicId} onChange={(e) => setNewQ({ ...newQ, topicId: e.target.value })} disabled={!newQ.subjectId}>
-                    <option value="">No topic</option>
-                    {(addTopicsQuery.data || []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                  </Select>
-                </Field>
-                <Field label="Language" htmlFor="nq-lang" required>
-                  <Select id="nq-lang" value={newQ.language} onChange={(e) => setNewQ({ ...newQ, language: e.target.value })}>
-                    <option value="en">English</option><option value="te">తెలుగు</option>
-                  </Select>
-                </Field>
-              </div>
-              <Field label="Question text" htmlFor="nq-text" required>
-                <Textarea id="nq-text" rows={3} value={newQ.questionText} onChange={(e) => setNewQ({ ...newQ, questionText: e.target.value })} maxLength={6000} className={cn((newQ.language === 'te' || /[\u0C00-\u0C7F]/.test(newQ.questionText)) && 'font-telugu')} />
-              </Field>
-              <Field label="Question image" htmlFor="nq-image" hint="Optional. Upload an image from your computer or paste an image URL.">
-                <div className="flex flex-wrap gap-2">
-                  <Input id="nq-image" value={newQ.questionImageUrl} onChange={(e) => setNewQ({ ...newQ, questionImageUrl: e.target.value })} maxLength={1000} placeholder="https://… or uploaded image URL" className="flex-1" />
-                  <label className="btn btn-secondary btn-sm cursor-pointer">
-                    <ImagePlus size={14} /> Upload image
-                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={async (e) => {
-                      const file = e.target.files?.[0]
-                      if (file) await uploadNewQImage(file)
-                      e.target.value = ''
-                    }} />
-                  </label>
-                </div>
-                {newQ.questionImageUrl && <img src={newQ.questionImageUrl} alt="Question preview" className="mt-2 max-h-36 rounded-xl border border-line object-contain" />}
-              </Field>
-              <div>
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <p className="label mb-0">Answer options <span className="text-primary">*</span></p>
-                  <span className="text-xs text-muted">Select the radio button next to the single correct option.</span>
-                </div>
-                <div className="space-y-2.5">
-                  {newQ.options.map((o, idx) => (
-                    <div key={idx} className={cn('flex items-start gap-2.5 rounded-xl border p-2.5', o.correct ? 'border-success/50 bg-success-soft/35' : 'border-line bg-surface')}>
-                      <button type="button" onClick={() => chooseNewQCorrect(idx)} className={cn('mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-xs font-extrabold transition-colors', o.correct ? 'border-success bg-success text-white' : 'border-line-strong text-muted hover:border-primary')} aria-label={`Mark option ${o.key} as correct`} aria-pressed={o.correct} title="Mark as correct">
-                        {o.key}
-                      </button>
-                      <div className="min-w-0 flex-1 space-y-2">
-                        <Input value={o.text} onChange={(e) => setNewQOption(idx, { text: e.target.value })} placeholder={`Option ${o.key} text`} aria-label={`Option ${o.key} text`} maxLength={2000} className={cn((newQ.language === 'te' || /[\u0C00-\u0C7F]/.test(o.text)) && 'font-telugu')} />
-                        <Input value={o.imageUrl} onChange={(e) => setNewQOption(idx, { imageUrl: e.target.value })} placeholder="Option image URL (optional)" aria-label={`Option ${o.key} image URL`} maxLength={1000} />
-                      </div>
-                      {newQ.options.length > 4 && (
-                        <button type="button" className="mt-1.5 rounded-lg p-2 text-muted hover:bg-danger-soft hover:text-danger" onClick={() => removeNewQOption(idx)} aria-label={`Remove option ${o.key}`} title="Remove option"><Trash2 size={15} /></button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                {newQ.options.length < 6 && <Button variant="ghost" size="sm" className="mt-2" onClick={addNewQOption}><Plus size={14} /> Add option (up to 6)</Button>}
-              </div>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <Field label="Difficulty" htmlFor="nq-diff" required>
-                  <Select id="nq-diff" value={newQ.difficulty} onChange={(e) => setNewQ({ ...newQ, difficulty: e.target.value as NewQuestionDraft['difficulty'] })}>
-                    <option value="EASY">Easy</option><option value="MEDIUM">Medium</option><option value="HARD">Hard</option>
-                  </Select>
-                </Field>
-                <div className="flex items-end pb-2 text-xs text-muted sm:col-span-2">
-                  Marks follow the test: +{num(addTest?.marksPerCorrect ?? 0)} correct / −{num(addTest?.negativeMarks ?? 0)} wrong.
-                </div>
-              </div>
-              <Field label="Explanation" htmlFor="nq-exp" hint="Optional. Shown to students in answer review.">
-                <Textarea id="nq-exp" rows={3} value={newQ.explanation} onChange={(e) => setNewQ({ ...newQ, explanation: e.target.value })} maxLength={12000} />
-              </Field>
-              {addAssigned.length + 1 !== addConfiguredCount && (
-                <Switch checked={addUpdateCount} onCheckedChange={setAddUpdateCount} label={`Set question count to ${addAssigned.length + 1} after adding`} />
-              )}
-            </div>
-          )}
-        </div>
       </Modal>
 
       <ConfirmDialog open={!!archiveSeries} onOpenChange={(v) => !v && setArchiveSeries(null)} title={`Archive series “${archiveSeries?.title}”?`} description="Tests in this series are not deleted; they become ungrouped. Students keep their attempts and results." confirmLabel="Archive series" loading={deleteSeries.isPending} onConfirm={() => archiveSeries && deleteSeries.mutate(archiveSeries.id)} />

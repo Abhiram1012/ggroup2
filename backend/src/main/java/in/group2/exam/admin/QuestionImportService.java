@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.ByteArrayOutputStream;
 import java.io.StringReader;
 import java.math.BigDecimal;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
@@ -55,11 +56,11 @@ public class QuestionImportService {
     // ---------- template ----------
 
     public byte[] template() {
-        String[] headers = {"question_id", "section", "topic", "subtopic", "difficulty", "question_en", "question_te",
+        String[] headers = {"question_id", "section", "topic", "subtopic", "difficulty", "question_en", "question_te", "question_image_url",
                 "option_a_en", "option_b_en", "option_c_en", "option_d_en", "option_a_te", "option_b_te", "option_c_te", "option_d_te",
                 "correct", "explanation_en", "explanation_te", "marks", "negative_marks"};
         String[] sample = {"EXAMPLE-001", "CA", "National Affairs", "Public Institutions", "EASY",
-                "Which institution conducts the APPSC Group 2 examination?", "ఆంధ్రప్రదేశ్ గ్రూప్ 2 పరీక్షను ఏ సంస్థ నిర్వహిస్తుంది?",
+                "Which institution conducts the APPSC Group 2 examination?", "ఆంధ్రప్రదేశ్ గ్రూప్ 2 పరీక్షను ఏ సంస్థ నిర్వహిస్తుంది?", "https://example.com/images/EXAMPLE-001.png",
                 "Andhra Pradesh Public Service Commission", "Union Public Service Commission", "Staff Selection Commission", "NITI Aayog",
                 "ఆంధ్రప్రదేశ్ పబ్లిక్ సర్వీస్ కమిషన్", "యూనియన్ పబ్లిక్ సర్వీస్ కమిషన్", "స్టాఫ్ సెలక్షన్ కమిషన్", "నీతి ఆయోగ్", "A",
                 "APPSC conducts the Andhra Pradesh Group 2 services examination.", "ఆంధ్రప్రదేశ్ గ్రూప్ 2 సేవల పరీక్షను ఏపీపీఎస్సీ నిర్వహిస్తుంది.", "1", "0.33"};
@@ -74,7 +75,7 @@ public class QuestionImportService {
                 Cell cell = header.createCell(i);
                 cell.setCellValue(headers[i]);
                 cell.setCellStyle(headerStyle);
-                sheet.setColumnWidth(i, i == 5 || i == 6 || i >= 16 && i <= 17 ? 12000 : i >= 7 && i <= 14 ? 6800 : 4500);
+                sheet.setColumnWidth(i, (i >= 5 && i <= 7) || i == 17 || i == 18 ? 12000 : i >= 8 && i <= 15 ? 6800 : 4500);
             }
             Row row = sheet.createRow(1);
             for (int i = 0; i < sample.length; i++) row.createCell(i).setCellValue(sample[i]);
@@ -90,7 +91,8 @@ public class QuestionImportService {
                     "6. Delete the sample row before uploading. Up to 2,000 questions can be previewed in one upload.",
                     "7. The preview checks every row. Nothing is saved until an admin commits the batch.",
                     "8. Choose a mock test before upload to assign its English questions. Telugu text is linked to each English question.",
-                    "9. CSV and JSON files with the same column names are accepted too."
+                    "9. question_image_url is optional. Paste an image URL from Admin > Question Images, or leave it empty for text-only questions.",
+                    "10. CSV and JSON files with the same column names are accepted too."
             };
             for (int i = 0; i < lines.length; i++) instructions.createRow(i).createCell(0).setCellValue(lines[i]);
             instructions.setColumnWidth(0, 22000);
@@ -110,6 +112,7 @@ public class QuestionImportService {
         sample.put("difficulty", "EASY");
         sample.put("question_en", "Which institution conducts the APPSC Group 2 examination?");
         sample.put("question_te", "ఆంధ్రప్రదేశ్ గ్రూప్ 2 పరీక్షను ఏ సంస్థ నిర్వహిస్తుంది?");
+        sample.put("question_image_url", "https://example.com/images/EXAMPLE-001.png");
         sample.put("option_a_en", "Andhra Pradesh Public Service Commission");
         sample.put("option_b_en", "Union Public Service Commission");
         sample.put("option_c_en", "Staff Selection Commission");
@@ -542,7 +545,11 @@ public class QuestionImportService {
             errors.add("Negative marks must be a number.");
         }
         if (r.get("topic").length() > 160) errors.add("Topic name is longer than 160 characters.");
-        if (r.get("questionImageUrl").length() > 1000) errors.add("Question image URL is too long.");
+        String imageUrl = r.get("questionImageUrl");
+        if (!imageUrl.isBlank()) {
+            if (imageUrl.length() > 1000) errors.add("Question image URL is too long.");
+            else if (!isValidImageUrl(imageUrl)) errors.add("Question image URL is not valid. Use a full URL starting with http:// or https://, or an uploaded /api/public/questions/image/ URL.");
+        }
 
         String hash = "";
         if (errors.isEmpty()) {
@@ -586,10 +593,42 @@ public class QuestionImportService {
         return out;
     }
 
+    private static boolean isValidImageUrl(String value) {
+        String v = value == null ? "" : value.trim();
+        if (v.isEmpty()) return true;
+        if (v.startsWith("/api/public/questions/image/")) return v.length() > "/api/public/questions/image/".length();
+        try {
+            URI uri = new URI(v);
+            String scheme = uri.getScheme();
+            return ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
+                    && uri.getHost() != null && !uri.getHost().isBlank();
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
     private List<Map<String, Object>> validateAll(List<Map<String, Object>> rows, Set<UUID> allowedSubjectIds) {
         List<Map<String, Object>> validated = new ArrayList<>();
         Set<String> hashes = new HashSet<>();
-        for (Map<String, Object> row : rows) validated.add(validateRow(row, hashes, allowedSubjectIds));
+        Map<String, String> seenQuestionIds = new HashMap<>();
+        for (Map<String, Object> row : rows) {
+            Map<String, Object> checked = validateRow(row, hashes, allowedSubjectIds);
+            String sourceRef = val(checked, "sourceRef");
+            if (!sourceRef.isBlank()) {
+                String key = sourceRef.toLowerCase(Locale.ROOT);
+                if (seenQuestionIds.containsKey(key)) {
+                    List<String> rowErrors = new ArrayList<>((List<String>) checked.get("errors"));
+                    rowErrors.add("Duplicate question ID '" + sourceRef + "' in this file (also used on row " + seenQuestionIds.get(key) + ").");
+                    checked.put("errors", rowErrors);
+                    checked.put("valid", false);
+                    checked.put("duplicate", true);
+                } else {
+                    seenQuestionIds.put(key, val(checked, "rowNumber"));
+                }
+            }
+            validated.add(checked);
+        }
         return validated;
     }
 
@@ -623,8 +662,50 @@ public class QuestionImportService {
     }
 
     private ImportBatchView view(QuestionImportBatch b) {
+        List<Map<String, Object>> summary = sectionSummary(b.getMockTestId(), b.getRows());
+        boolean sectionValid = summary.stream().allMatch(entry -> "COMPLETE".equals(entry.get("status")));
         return new ImportBatchView(b.getId(), b.getFileName(), b.getStatus().name(), b.getCourseId(), b.getSubjectId(), b.getTopicId(), b.getMockTestId(),
-                b.getTotalRows(), b.getValidRows(), b.getErrorRows(), b.getDuplicateRows(), b.getRows(), b.getReport(), b.getCreatedAt(), b.getCommittedAt());
+                b.getTotalRows(), b.getValidRows(), b.getErrorRows(), b.getDuplicateRows(), b.getRows(), b.getReport(), summary, sectionValid, b.getCreatedAt(), b.getCommittedAt());
+    }
+
+    /** Category-wise allocation summary for the selected mock test. Empty when the test has no section targets. */
+    private List<Map<String, Object>> sectionSummary(UUID mockTestId, List<Map<String, Object>> rows) {
+        if (mockTestId == null || rows == null || rows.isEmpty()) return List.of();
+        MockTest test = mockTestRepository.findByIdAndDeletedAtIsNull(mockTestId).orElse(null);
+        if (test == null) return List.of();
+        Map<String, Integer> targets = test.getSectionTargets() == null ? Map.of() : test.getSectionTargets();
+        if (targets.isEmpty()) return List.of();
+        Map<String, Integer> uploaded = new LinkedHashMap<>();
+        for (Map<String, Object> row : rows) {
+            String subjectId = val(row, "subjectId");
+            if (subjectId.isBlank()) continue;
+            uploaded.merge(subjectId, 1, Integer::sum);
+        }
+        List<Subject> subjects = subjectRepository.findByCourseIdAndDeletedAtIsNullOrderBySortOrderAscNameAsc(test.getCourseId());
+        Map<String, String> names = new LinkedHashMap<>();
+        for (Subject s : subjects) names.put(s.getId().toString(), s.getName());
+        LinkedHashSet<String> ordered = new LinkedHashSet<>();
+        for (Subject s : subjects) {
+            String id = s.getId().toString();
+            if (targets.getOrDefault(id, 0) > 0 || uploaded.getOrDefault(id, 0) > 0) ordered.add(id);
+        }
+        for (String id : targets.keySet()) ordered.add(id);
+        for (String id : uploaded.keySet()) ordered.add(id);
+        List<Map<String, Object>> summary = new ArrayList<>();
+        for (String id : ordered) {
+            int required = targets.getOrDefault(id, 0);
+            int have = uploaded.getOrDefault(id, 0);
+            String status = have == required ? "COMPLETE" : (have < required ? "INSUFFICIENT" : "EXCESS");
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("subjectId", id);
+            entry.put("name", names.getOrDefault(id, "Subject"));
+            entry.put("required", required);
+            entry.put("uploaded", have);
+            entry.put("difference", have - required);
+            entry.put("status", status);
+            summary.add(entry);
+        }
+        return summary;
     }
 
     // ---------- public service methods ----------
@@ -728,6 +809,14 @@ public class QuestionImportService {
             batchRepository.save(batch);
             throw ApiException.badRequest("IMPORT_HAS_ERRORS", batch.getErrorRows() + " row(s) still have errors or duplicates. Fix them before saving the batch.");
         }
+        List<Map<String, Object>> summary = sectionSummary(batch.getMockTestId(), validated);
+        List<String> allocationProblems = summary.stream()
+                .filter(entry -> !"COMPLETE".equals(entry.get("status")))
+                .map(entry -> entry.get("name") + " needs " + entry.get("required") + " but the file has " + entry.get("uploaded"))
+                .toList();
+        if (!allocationProblems.isEmpty()) {
+            throw ApiException.badRequest("SECTION_ALLOCATION_MISMATCH", "The uploaded questions do not match the mock test allocation: " + String.join("; ", allocationProblems) + ". Fix the file and upload it again.");
+        }
         List<UUID> createdIds = new ArrayList<>();
         List<UUID> primaryQuestionIds = new ArrayList<>();
         Map<String, UUID> topicCache = new HashMap<>();
@@ -782,9 +871,8 @@ public class QuestionImportService {
         }
         boolean assigned = false;
         if (request.addToMockTest() && batch.getMockTestId() != null) {
-            List<UUID> existing = new ArrayList<>(adminContentService.assignedQuestions(batch.getMockTestId()));
-            for (UUID id : primaryQuestionIds) if (!existing.contains(id)) existing.add(id);
-            adminContentService.assignQuestions(actor, batch.getMockTestId(), new AssignQuestionsRequest(existing));
+            // The uploaded set is the complete question set for this mock test, so it replaces the old assignment.
+            adminContentService.assignQuestions(actor, batch.getMockTestId(), new AssignQuestionsRequest(primaryQuestionIds));
             assigned = true;
         }
         batch.setStatus(ImportStatus.COMMITTED);
@@ -818,7 +906,7 @@ public class QuestionImportService {
         return batchRepository.findTop30ByOrderByCreatedAtDesc().stream().map(b -> {
             ImportBatchView v = view(b);
             return new ImportBatchView(v.id(), v.fileName(), v.status(), v.courseId(), v.subjectId(), v.topicId(), v.mockTestId(), v.totalRows(), v.validRows(),
-                    v.errorRows(), v.duplicateRows(), List.of(), List.of(), v.createdAt(), v.committedAt());
+                    v.errorRows(), v.duplicateRows(), List.of(), List.of(), List.of(), true, v.createdAt(), v.committedAt());
         }).toList();
     }
 

@@ -26,6 +26,7 @@ import AdminDashboardPage from './pages/admin/AdminDashboardPage'
 import AdminContentPage from './pages/admin/AdminContentPage'
 import AdminTestsPage from './pages/admin/AdminTestsPage'
 import AdminQuestionsPage from './pages/admin/AdminQuestionsPage'
+import AdminQuestionImagesPage from './pages/admin/AdminQuestionImagesPage'
 import AdminStudentsPage from './pages/admin/AdminStudentsPage'
 import AdminFinancePage from './pages/admin/AdminFinancePage'
 import AdminEngagementPage from './pages/admin/AdminEngagementPage'
@@ -181,6 +182,7 @@ export default function App() {
                 <Route path="content" element={<AdminContentPage />} />
                 <Route path="tests" element={<AdminTestsPage />} />
                 <Route path="questions" element={<AdminQuestionsPage />} />
+                <Route path="question-images" element={<AdminQuestionImagesPage />} />
                 <Route path="issues" element={<Navigate to="/admin/questions?tab=issues" replace />} />
                 <Route path="students" element={<AdminStudentsPage />} />
                 <Route path="finance" element={<AdminFinancePage />} />

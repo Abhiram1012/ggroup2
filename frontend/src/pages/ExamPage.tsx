@@ -640,7 +640,7 @@ export default function ExamPage() {
                   transition={{ duration: reduceMotion ? 0 : 0.18, ease: 'easeOut' }}
                 >
                   <div className={cn(/[\u0C00-\u0C7F]/.test(current.questionText) && 'font-telugu')}>
-                    <p className={cn('text-pretty text-[1.05rem] font-semibold leading-relaxed sm:text-lg', examLang === 'te' && /[\u0C00-\u0C7F]/.test(current.translatedQuestionText || current.questionText) && 'font-telugu')}>
+                    <p className={cn('text-pretty text-[1.12rem] font-semibold leading-relaxed sm:text-xl', examLang === 'te' && /[\u0C00-\u0C7F]/.test(current.translatedQuestionText || current.questionText) && 'font-telugu')}>
                       {examLang === 'te' ? (current.translatedQuestionText || current.questionText) : current.questionText}
                     </p>
                     {current.questionImageUrl && <img src={current.questionImageUrl} alt="Question figure" className="mt-4 max-h-80 rounded-xl border border-line" />}
@@ -657,7 +657,7 @@ export default function ExamPage() {
                           aria-checked={selected}
                           onClick={() => chooseOption(opt.key)}
                           className={cn(
-                            'flex w-full items-start gap-3.5 rounded-2xl border-2 px-4 py-3.5 text-left text-sm transition-all sm:text-[0.95rem]',
+                            'flex w-full items-start gap-3.5 rounded-2xl border-2 px-4 py-3.5 text-left text-[0.92rem] transition-all sm:text-base',
                             selected ? 'border-primary bg-primary-soft/70 shadow-sm' : 'border-line bg-surface hover:border-line-strong hover:bg-surface-2/50',
                           )}
                         >
