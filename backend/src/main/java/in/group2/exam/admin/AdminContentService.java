@@ -49,6 +49,14 @@ public class AdminContentService {
         return map;
     }
 
+    private String generateQuestionId() {
+        for (int attempt = 0; attempt < 30; attempt++) {
+            String candidate = "Q-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase(Locale.ROOT);
+            if (!questionRepository.existsBySourceRefIgnoreCase(candidate)) return candidate;
+        }
+        return "Q-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT);
+    }
+
     private static boolean has(UserPrincipal actor, String authority) {
         return actor.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals(authority));
     }
@@ -634,7 +642,8 @@ public class AdminContentService {
         q.setDifficulty(req.difficulty());
         q.setMarks(req.marks());
         q.setNegativeMarks(req.negativeMarks());
-        q.setSourceRef(req.sourceRef());
+        String sourceRef = req.sourceRef();
+        q.setSourceRef(sourceRef == null || sourceRef.isBlank() ? generateQuestionId() : sourceRef.trim());
         q.setExplanation(req.explanation());
         q.setStatus(req.status());
     }

@@ -468,7 +468,6 @@ function ImportModal({ open, onOpenChange, courses, onDone, initialCourseId = ''
               <div className="grid gap-4 sm:grid-cols-3">
                 <Field label="Marks" htmlFor="ir-marks"><Input id="ir-marks" type="number" step="0.01" min={0} value={rowDraft.marks || ''} onChange={(e) => setRowDraft({ ...rowDraft, marks: e.target.value })} /></Field>
                 <Field label="Negative marks" htmlFor="ir-neg"><Input id="ir-neg" type="number" step="0.01" min={0} value={rowDraft.negativeMarks || ''} onChange={(e) => setRowDraft({ ...rowDraft, negativeMarks: e.target.value })} /></Field>
-                <Field label="Source reference" htmlFor="ir-source"><Input id="ir-source" value={rowDraft.sourceRef || ''} onChange={(e) => setRowDraft({ ...rowDraft, sourceRef: e.target.value })} maxLength={300} /></Field>
               </div>
               <Field label="Explanation" htmlFor="ir-exp">
                 <Textarea id="ir-exp" rows={3} value={rowDraft.explanation || ''} onChange={(e) => setRowDraft({ ...rowDraft, explanation: e.target.value })} maxLength={12000} />
@@ -812,7 +811,7 @@ export default function AdminQuestionsPage() {
             <div className="card overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="table-base">
-                  <thead><tr><th>Question</th><th>Subject / topic</th><th>Type</th><th>Marking</th><th>Status</th><th>Updated</th><th></th></tr></thead>
+                  <thead><tr><th>Question</th><th>Question ID</th><th>Subject / topic</th><th>Type</th><th>Marking</th><th>Status</th><th>Updated</th><th></th></tr></thead>
                   <tbody>
                     {questions.map((q) => (
                       <tr key={q.id}>
@@ -826,6 +825,7 @@ export default function AdminQuestionsPage() {
                             {q.courseName && <span className="text-[0.68rem] font-semibold text-muted">{q.courseName}</span>}
                           </div>
                         </td>
+                        <td className="whitespace-nowrap text-xs font-semibold" title="Use this ID in Question Images">{q.sourceRef || '—'}</td>
                         <td className="text-xs">
                           <p className="font-bold">{q.subjectName}</p>
                           <p className="text-muted">{q.topicName || '—'}</p>
@@ -957,7 +957,7 @@ export default function AdminQuestionsPage() {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-[1fr_0.6fr]">
-            <Field label="Source reference" htmlFor="eq-source" hint="Optional, e.g. Indian Polity, M. Laxmikanth, Chapter 12">
+            <Field label="Question ID (for image linking)" htmlFor="eq-source" hint="Leave empty to generate a new ID automatically. Use this ID in Question Images.">
               <Input id="eq-source" value={draft.sourceRef} onChange={(e) => setDraft({ ...draft, sourceRef: e.target.value })} maxLength={300} />
             </Field>
             <Field label="Status" htmlFor="eq-status" required hint="Only approved questions should be used in live tests.">

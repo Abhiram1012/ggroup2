@@ -56,10 +56,10 @@ public class QuestionImportService {
     // ---------- template ----------
 
     public byte[] template() {
-        String[] headers = {"question_id", "section", "topic", "subtopic", "difficulty", "question_en", "question_te", "question_image_url",
+        String[] headers = {"section", "topic", "subtopic", "difficulty", "question_en", "question_te", "question_image_url",
                 "option_a_en", "option_b_en", "option_c_en", "option_d_en", "option_a_te", "option_b_te", "option_c_te", "option_d_te",
                 "correct", "explanation_en", "explanation_te", "marks", "negative_marks"};
-        String[] sample = {"EXAMPLE-001", "CA", "National Affairs", "Public Institutions", "EASY",
+        String[] sample = {"CA", "National Affairs", "Public Institutions", "EASY",
                 "Which institution conducts the APPSC Group 2 examination?", "ఆంధ్రప్రదేశ్ గ్రూప్ 2 పరీక్షను ఏ సంస్థ నిర్వహిస్తుంది?", "https://example.com/images/EXAMPLE-001.png",
                 "Andhra Pradesh Public Service Commission", "Union Public Service Commission", "Staff Selection Commission", "NITI Aayog",
                 "ఆంధ్రప్రదేశ్ పబ్లిక్ సర్వీస్ కమిషన్", "యూనియన్ పబ్లిక్ సర్వీస్ కమిషన్", "స్టాఫ్ సెలక్షన్ కమిషన్", "నీతి ఆయోగ్", "A",
@@ -75,7 +75,7 @@ public class QuestionImportService {
                 Cell cell = header.createCell(i);
                 cell.setCellValue(headers[i]);
                 cell.setCellStyle(headerStyle);
-                sheet.setColumnWidth(i, (i >= 5 && i <= 7) || i == 17 || i == 18 ? 12000 : i >= 8 && i <= 15 ? 6800 : 4500);
+                sheet.setColumnWidth(i, (i >= 4 && i <= 6) || i == 16 || i == 17 ? 12000 : i >= 7 && i <= 14 ? 6800 : 4500);
             }
             Row row = sheet.createRow(1);
             for (int i = 0; i < sample.length; i++) row.createCell(i).setCellValue(sample[i]);
@@ -92,7 +92,8 @@ public class QuestionImportService {
                     "7. The preview checks every row. Nothing is saved until an admin commits the batch.",
                     "8. Choose a mock test before upload to assign its English questions. Telugu text is linked to each English question.",
                     "9. question_image_url is optional. Paste an image URL from Admin > Question Images, or leave it empty for text-only questions.",
-                    "10. CSV and JSON files with the same column names are accepted too."
+                    "10. Question IDs are created automatically on import. Do not add a question_id column.",
+                    "11. CSV and JSON files with the same column names are accepted too."
             };
             for (int i = 0; i < lines.length; i++) instructions.createRow(i).createCell(0).setCellValue(lines[i]);
             instructions.setColumnWidth(0, 22000);
@@ -105,7 +106,6 @@ public class QuestionImportService {
 
     public byte[] templateJson() {
         Map<String, Object> sample = new LinkedHashMap<>();
-        sample.put("question_id", "EXAMPLE-001");
         sample.put("section", "CA");
         sample.put("topic", "National Affairs");
         sample.put("subtopic", "Public Institutions");
@@ -172,7 +172,6 @@ public class QuestionImportService {
             case "explanationen" -> "explanationEn";
             case "explanationte" -> "explanationTe";
             case "sourceref", "source", "reference", "sourcereference" -> "sourceRef";
-            case "questionid", "id" -> "sourceRef";
             case "topic", "topicname" -> "topic";
             case "subtopic", "topicdetail" -> "subtopic";
             case "section", "sectioncode", "subjectcode", "subject", "subjectname" -> "section";
@@ -406,7 +405,7 @@ public class QuestionImportService {
         row.put("marks", source.getOrDefault("marks", "1").isBlank() ? "1" : source.get("marks"));
         row.put("negativeMarks", source.getOrDefault("negativeMarks", "0.33").isBlank() ? "0.33" : source.get("negativeMarks"));
         if (source.containsKey("subtopic") && !source.get("subtopic").isBlank()) row.put("topic", source.get("subtopic"));
-        if (source.containsKey("questionId")) row.put("sourceRef", source.get("questionId"));
+        // Question IDs are generated automatically on commit. Any question_id in old files is ignored.
         for (String key : OPTION_KEYS) {
             row.put("option" + key, source.getOrDefault("option" + key + "En", ""));
             row.put("translatedOption" + key, source.getOrDefault("option" + key + "Te", ""));
@@ -611,22 +610,9 @@ public class QuestionImportService {
     private List<Map<String, Object>> validateAll(List<Map<String, Object>> rows, Set<UUID> allowedSubjectIds) {
         List<Map<String, Object>> validated = new ArrayList<>();
         Set<String> hashes = new HashSet<>();
-        Map<String, String> seenQuestionIds = new HashMap<>();
         for (Map<String, Object> row : rows) {
             Map<String, Object> checked = validateRow(row, hashes, allowedSubjectIds);
-            String sourceRef = val(checked, "sourceRef");
-            if (!sourceRef.isBlank()) {
-                String key = sourceRef.toLowerCase(Locale.ROOT);
-                if (seenQuestionIds.containsKey(key)) {
-                    List<String> rowErrors = new ArrayList<>((List<String>) checked.get("errors"));
-                    rowErrors.add("Duplicate question ID '" + sourceRef + "' in this file (also used on row " + seenQuestionIds.get(key) + ").");
-                    checked.put("errors", rowErrors);
-                    checked.put("valid", false);
-                    checked.put("duplicate", true);
-                } else {
-                    seenQuestionIds.put(key, val(checked, "rowNumber"));
-                }
-            }
+            checked.put("sourceRef", "");
             validated.add(checked);
         }
         return validated;
@@ -823,6 +809,7 @@ public class QuestionImportService {
         }
         List<UUID> createdIds = new ArrayList<>();
         List<UUID> primaryQuestionIds = new ArrayList<>();
+        Set<String> generatedIds = new HashSet<>();
         Map<String, UUID> topicCache = new HashMap<>();
         Map<UUID, Subject> subjectCache = new HashMap<>();
         for (Map<String, Object> row : validated) {
@@ -847,9 +834,10 @@ public class QuestionImportService {
                 if (!text.isBlank()) options.add(new OptionRequest(key, text, null, key.equals(correct)));
             }
             UUID questionGroupId = null;
+            String generatedQuestionId = generateQuestionId(generatedIds);
             QuestionRequest q = new QuestionRequest(subject.getId(), topicId, questionGroupId, val(row, "language"), val(row, "questionText"),
                     val(row, "questionImageUrl").isBlank() ? null : val(row, "questionImageUrl"), Difficulty.valueOf(val(row, "difficulty")),
-                    new BigDecimal(val(row, "marks")), new BigDecimal(val(row, "negativeMarks")), val(row, "sourceRef").isBlank() ? null : val(row, "sourceRef"),
+                    new BigDecimal(val(row, "marks")), new BigDecimal(val(row, "negativeMarks")), generatedQuestionId,
                     val(row, "explanation").isBlank() ? null : val(row, "explanation"),
                     request.publish() ? QuestionStatus.APPROVED : QuestionStatus.DRAFT, options, false);
             QuestionAdminView created = adminContentService.createQuestion(actor, q);
@@ -866,7 +854,7 @@ public class QuestionImportService {
                 }
                 QuestionRequest translation = new QuestionRequest(subject.getId(), topicId, questionGroupId, "te", translatedText,
                         null, Difficulty.valueOf(val(row, "difficulty")), new BigDecimal(val(row, "marks")), new BigDecimal(val(row, "negativeMarks")),
-                        val(row, "sourceRef").isBlank() ? null : val(row, "sourceRef"),
+                        generatedQuestionId,
                         val(row, "translatedExplanation").isBlank() ? null : val(row, "translatedExplanation"),
                         request.publish() ? QuestionStatus.APPROVED : QuestionStatus.DRAFT, translatedOptions, false);
                 QuestionAdminView translated = adminContentService.createQuestion(actor, translation);
@@ -891,6 +879,19 @@ public class QuestionImportService {
         result.put("published", request.publish());
         result.put("assignedToMockTest", assigned);
         return result;
+    }
+
+    private String generateQuestionId(Set<String> used) {
+        for (int attempt = 0; attempt < 30; attempt++) {
+            String candidate = "Q-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase(Locale.ROOT);
+            if (!used.contains(candidate) && !questionRepository.existsBySourceRefIgnoreCase(candidate)) {
+                used.add(candidate);
+                return candidate;
+            }
+        }
+        String fallback = "Q-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT);
+        used.add(fallback);
+        return fallback;
     }
 
     private Topic findOrCreateTopic(Subject subject, String name) {
