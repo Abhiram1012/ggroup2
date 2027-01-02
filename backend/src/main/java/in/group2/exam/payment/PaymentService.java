@@ -117,8 +117,9 @@ public class PaymentService {
         if (!course.isPurchaseEnabled()) {
             throw ApiException.badRequest("PURCHASE_DISABLED", "Purchases for this course are currently closed.");
         }
-        PaymentGateway gateway = gatewayRouter.active();
         Pricing pricing = price(course, request.couponCode(), userId, true);
+        boolean freeCheckout = pricing.finalAmount().compareTo(BigDecimal.ZERO) == 0;
+        PaymentGateway gateway = freeCheckout ? null : gatewayRouter.active();
         CourseEntitlement existing = entitlementRepository.findByUserIdAndCourseId(userId, course.getId()).orElse(null);
         Instant now = Instant.now();
 
@@ -131,7 +132,7 @@ public class PaymentService {
         purchase.setFinalAmount(pricing.finalAmount());
         purchase.setCurrency(course.getCurrency());
         purchase.setStatus(PurchaseStatus.PENDING);
-        purchase.setProvider(gateway.provider());
+        purchase.setProvider(freeCheckout ? "voucher" : gateway.provider());
         purchase.setRenewal(existing != null);
         purchase.setCreatedAt(now);
         purchase.setUpdatedAt(now);
@@ -147,13 +148,13 @@ public class PaymentService {
             redemptionRepository.save(redemption);
         }
 
-        if (pricing.finalAmount().compareTo(BigDecimal.ZERO) == 0) {
+        if (freeCheckout) {
             String syntheticPaymentId = "free_" + purchase.getId();
             purchase.setProviderOrderId("free_order_" + purchase.getId());
             purchaseRepository.save(purchase);
             markPaid(purchase, syntheticPaymentId, Map.of("freeCheckout", true));
-            return new CheckoutResponse(purchase.getId(), gateway.provider(), purchase.getProviderOrderId(), null, BigDecimal.ZERO,
-                    purchase.getCurrency(), course.getName(), PurchaseStatus.PAID.name(), properties.isDevMode());
+            return new CheckoutResponse(purchase.getId(), purchase.getProvider(), purchase.getProviderOrderId(), null, BigDecimal.ZERO,
+                    purchase.getCurrency(), course.getName(), PurchaseStatus.PAID.name(), false);
         }
 
         GatewayOrder order;
