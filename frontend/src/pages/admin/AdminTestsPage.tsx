@@ -636,7 +636,10 @@ export default function AdminTestsPage() {
                     >
                       <span className={cn('mt-0.5 shrink-0', checked ? 'text-primary' : 'text-muted')}>{checked ? <CheckSquare size={17} /> : <Square size={17} />}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold leading-relaxed">{q.questionText}</span>
+                        <span className="block text-sm font-semibold leading-relaxed">
+                          {q.sourceRef && <span className="mr-1.5 inline-block rounded-md bg-surface-2 px-1.5 py-0.5 align-middle text-[0.68rem] font-bold tracking-wide text-muted" title="Question ID">{q.sourceRef}</span>}
+                          {q.questionText}
+                        </span>
                         <span className="mt-1.5 flex flex-wrap gap-1.5">
                           <Badge tone="neutral">{q.subjectName}</Badge>
                           {q.topicName && <Badge tone="neutral">{q.topicName}</Badge>}
