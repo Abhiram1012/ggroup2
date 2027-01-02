@@ -165,9 +165,10 @@ function ImportModal({ open, onOpenChange, courses, onDone, initialCourseId = ''
   })
 
   const commitMutation = useMutation({
-    mutationFn: async () => (await api.post<{ questionsCreated: number; assignedToMockTest?: number }>(`/admin/questions/import/batches/${batch!.id}/commit`, { publish, addToMockTest: addToTest && !!batch?.mockTestId }, { timeout: 300000 })).data,
+    mutationFn: async () => (await api.post<{ questionsCreated: number; questionsReused?: number; assignedToMockTest?: boolean }>(`/admin/questions/import/batches/${batch!.id}/commit`, { publish, addToMockTest: addToTest && !!batch?.mockTestId }, { timeout: 300000 })).data,
     onSuccess: (data) => {
-      toast.success('Import complete', `${data.questionsCreated} question(s) created${data.assignedToMockTest ? `, ${data.assignedToMockTest} assigned to the mock test` : ''}.`)
+      const reused = data.questionsReused ? `, ${data.questionsReused} existing reused` : ''
+      toast.success('Import complete', `${data.questionsCreated} question(s) created${reused}${data.assignedToMockTest ? ', assigned to the mock test' : ''}.`)
       qc.invalidateQueries({ queryKey: ['admin-questions'] })
       qc.invalidateQueries({ queryKey: ['import-history'] })
       qc.invalidateQueries({ queryKey: ['admin-dashboard'] })
@@ -201,7 +202,7 @@ function ImportModal({ open, onOpenChange, courses, onDone, initialCourseId = ''
       open={open}
       onOpenChange={(v) => !previewMutation.isPending && !commitMutation.isPending && onOpenChange(v)}
       title={step === 'form' ? 'Import questions' : `Preview import — ${batch?.fileName || ''}`}
-      description={step === 'form' ? 'Upload an XLSX, CSV or JSON file built from the template. Nothing is saved until you review the preview and commit.' : 'Review valid rows, fix errors and commit the batch. Duplicate questions are detected server-side.'}
+      description={step === 'form' ? 'Upload an XLSX, CSV or JSON file built from the template. Nothing is saved until you review the preview and commit.' : 'Review valid rows, fix errors and commit the batch. Questions that already exist in the bank are reused.'}
       size="xl"
       footer={
         step === 'form' ? (
@@ -389,7 +390,7 @@ function ImportModal({ open, onOpenChange, courses, onDone, initialCourseId = ''
                         {r.section && <span className="text-muted"> · section {r.section}</span>}
                       </p>
                       {r.errors?.length > 0 && <p className="mt-1 text-[0.7rem] font-semibold text-danger">{r.errors.join(' · ')}</p>}
-                      {r.duplicate && <p className="mt-1 text-[0.7rem] font-semibold text-warning">Duplicate of an existing question or earlier row.</p>}
+                      {r.duplicate && <p className="mt-1 text-[0.7rem] font-semibold text-warning">This question appears more than once in the file.</p>}
                     </td>
                     <td className="align-top text-xs">{r.translatedQuestionText ? 'English + తెలుగు' : r.language || '—'}</td>
                     <td className="align-top text-xs font-bold">{r.correctOption || '—'}</td>

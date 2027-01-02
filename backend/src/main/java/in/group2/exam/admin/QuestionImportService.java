@@ -10,6 +10,7 @@ import in.group2.exam.common.Enums.Difficulty;
 import in.group2.exam.common.Enums.ImportStatus;
 import in.group2.exam.common.Enums.QuestionStatus;
 import in.group2.exam.common.Hashing;
+import in.group2.exam.question.Question;
 import in.group2.exam.question.QuestionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -558,8 +559,9 @@ public class QuestionImportService {
             }
             hash = Hashing.sha256(sb.toString());
         }
-        boolean duplicate = !hash.isEmpty() && (hashesInBatch.contains(hash) || questionRepository.existsByContentHashAndDeletedAtIsNull(hash));
-        if (duplicate) errors.add("Duplicate question: an identical question already exists in the bank or an earlier row.");
+        // Identical questions that already exist in the bank are reused at commit time. Only repeat rows in the same file are blocked.
+        boolean duplicate = !hash.isEmpty() && hashesInBatch.contains(hash);
+        if (duplicate) errors.add("Duplicate question: this question appears more than once in this file.");
         if (!hash.isEmpty()) hashesInBatch.add(hash);
 
         Map<String, Object> out = new LinkedHashMap<>();
@@ -809,6 +811,7 @@ public class QuestionImportService {
         }
         List<UUID> createdIds = new ArrayList<>();
         List<UUID> primaryQuestionIds = new ArrayList<>();
+        int reusedCount = 0;
         Set<String> generatedIds = new HashSet<>();
         Map<String, UUID> topicCache = new HashMap<>();
         Map<UUID, Subject> subjectCache = new HashMap<>();
@@ -833,30 +836,49 @@ public class QuestionImportService {
                 String text = val(row, "option" + key);
                 if (!text.isBlank()) options.add(new OptionRequest(key, text, null, key.equals(correct)));
             }
-            UUID questionGroupId = null;
-            String generatedQuestionId = generateQuestionId(generatedIds);
-            QuestionRequest q = new QuestionRequest(subject.getId(), topicId, questionGroupId, val(row, "language"), val(row, "questionText"),
-                    val(row, "questionImageUrl").isBlank() ? null : val(row, "questionImageUrl"), Difficulty.valueOf(val(row, "difficulty")),
-                    new BigDecimal(val(row, "marks")), new BigDecimal(val(row, "negativeMarks")), generatedQuestionId,
-                    val(row, "explanation").isBlank() ? null : val(row, "explanation"),
-                    request.publish() ? QuestionStatus.APPROVED : QuestionStatus.DRAFT, options, false);
-            QuestionAdminView created = adminContentService.createQuestion(actor, q);
-            createdIds.add(created.id());
-            primaryQuestionIds.add(created.id());
-            questionGroupId = created.questionGroupId();
+            UUID questionGroupId;
+            String generatedQuestionId;
+            String contentHash = val(row, "contentHash");
+            // If the same approved question already exists in the bank, reuse it instead of creating a duplicate.
+            Question existingEn = contentHash.isBlank() ? null : questionRepository
+                    .findFirstByContentHashAndDeletedAtIsNullOrderByCreatedAtAsc(contentHash)
+                    .filter(e -> e.getStatus() == QuestionStatus.APPROVED)
+                    .orElse(null);
+            if (existingEn != null) {
+                questionGroupId = existingEn.getQuestionGroupId();
+                generatedQuestionId = existingEn.getSourceRef() == null || existingEn.getSourceRef().isBlank()
+                        ? generateQuestionId(generatedIds) : existingEn.getSourceRef();
+                primaryQuestionIds.add(existingEn.getId());
+                reusedCount++;
+            } else {
+                generatedQuestionId = generateQuestionId(generatedIds);
+                QuestionRequest q = new QuestionRequest(subject.getId(), topicId, (UUID) null, val(row, "language"), val(row, "questionText"),
+                        val(row, "questionImageUrl").isBlank() ? null : val(row, "questionImageUrl"), Difficulty.valueOf(val(row, "difficulty")),
+                        new BigDecimal(val(row, "marks")), new BigDecimal(val(row, "negativeMarks")), generatedQuestionId,
+                        val(row, "explanation").isBlank() ? null : val(row, "explanation"),
+                        request.publish() ? QuestionStatus.APPROVED : QuestionStatus.DRAFT, options, true);
+                QuestionAdminView created = adminContentService.createQuestion(actor, q);
+                createdIds.add(created.id());
+                primaryQuestionIds.add(created.id());
+                questionGroupId = created.questionGroupId();
+            }
 
             String translatedText = val(row, "translatedQuestionText");
-            if (!translatedText.isBlank()) {
+            boolean hasTranslation = !translatedText.isBlank() && questionRepository
+                    .findByQuestionGroupIdAndDeletedAtIsNull(questionGroupId).stream()
+                    .noneMatch(x -> "te".equalsIgnoreCase(x.getLanguage()));
+            if (hasTranslation) {
                 List<OptionRequest> translatedOptions = new ArrayList<>();
                 for (String key : OPTION_KEYS) {
                     String text = val(row, "translatedOption" + key);
                     if (!text.isBlank()) translatedOptions.add(new OptionRequest(key, text, null, key.equals(correct)));
                 }
+                String finalGeneratedId = generatedQuestionId;
                 QuestionRequest translation = new QuestionRequest(subject.getId(), topicId, questionGroupId, "te", translatedText,
                         null, Difficulty.valueOf(val(row, "difficulty")), new BigDecimal(val(row, "marks")), new BigDecimal(val(row, "negativeMarks")),
-                        generatedQuestionId,
+                        finalGeneratedId,
                         val(row, "translatedExplanation").isBlank() ? null : val(row, "translatedExplanation"),
-                        request.publish() ? QuestionStatus.APPROVED : QuestionStatus.DRAFT, translatedOptions, false);
+                        request.publish() ? QuestionStatus.APPROVED : QuestionStatus.DRAFT, translatedOptions, true);
                 QuestionAdminView translated = adminContentService.createQuestion(actor, translation);
                 createdIds.add(translated.id());
             }
@@ -871,10 +893,11 @@ public class QuestionImportService {
         batch.setCommittedAt(Instant.now());
         batchRepository.save(batch);
         auditService.log(actor.getId(), actor.getEmail(), "IMPORT_COMMIT", "QUESTION_IMPORT_BATCH", batchId.toString(),
-                Map.of("questionsCreated", createdIds.size(), "published", request.publish(), "assignedToTest", assigned, "mockTestId", batch.getMockTestId() == null ? "" : batch.getMockTestId().toString()));
+                Map.of("questionsCreated", createdIds.size(), "questionsReused", reusedCount, "published", request.publish(), "assignedToTest", assigned, "mockTestId", batch.getMockTestId() == null ? "" : batch.getMockTestId().toString()));
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("batch", view(batch));
         result.put("questionsCreated", createdIds.size());
+        result.put("questionsReused", reusedCount);
         result.put("questionIds", createdIds);
         result.put("published", request.publish());
         result.put("assignedToMockTest", assigned);

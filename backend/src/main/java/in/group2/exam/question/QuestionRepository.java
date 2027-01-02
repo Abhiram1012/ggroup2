@@ -34,6 +34,8 @@ public interface QuestionRepository extends JpaRepository<Question, UUID>, JpaSp
     @Query("select q from Question q join q.options o where q.deletedAt is null and q.contentHash = :hash and o.correct = true group by q.id")
     List<Question> findByContentHashWithCorrectOptions(@Param("hash") String hash);
 
+    Optional<Question> findFirstByContentHashAndDeletedAtIsNullOrderByCreatedAtAsc(String contentHash);
+
     boolean existsByContentHashAndDeletedAtIsNull(String contentHash);
 
     boolean existsByContentHashAndDeletedAtIsNullAndIdNot(String contentHash, UUID id);
