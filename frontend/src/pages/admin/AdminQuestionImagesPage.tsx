@@ -116,7 +116,6 @@ export default function AdminQuestionImagesPage() {
     mutationFn: async () => {
       if (!editImage) throw new Error('No image selected.')
       const questionId = editQuestionId.trim()
-      if (!questionId) throw new Error('Enter a question ID.')
       const form = new FormData()
       if (editFile) form.append('file', editFile)
       return (await api.put<QuestionImage>(`/admin/question-images/${editImage.id}`, form, {
@@ -172,10 +171,6 @@ export default function AdminQuestionImagesPage() {
 
   const uploadAll = async () => {
     if (pending.length === 0 || uploading) return
-    if (missingQuestionIds > 0) {
-      toast.error('Question ID required', 'Enter a question ID for every selected image before upload.')
-      return
-    }
     setUploading(true)
     const batch = [...pending]
     const outcome: UploadResult[] = []
@@ -190,7 +185,9 @@ export default function AdminQuestionImagesPage() {
         })).data
         const message = created.associationStatus === 'LINKED'
           ? 'Uploaded. Question exists, so the image is linked.'
-          : 'Uploaded. Question does not exist yet, so the image is pending and will link on import.'
+          : created.questionId
+            ? 'Uploaded. Question does not exist yet, so the image is pending and will link on import.'
+            : 'Uploaded without a Question ID. Add the ID later with Edit to link it.'
         outcome.push({ fileName: item.file.name, questionId: created.questionId, ok: true, status: created.associationStatus, message })
       } catch (err) {
         outcome.push({ fileName: item.file.name, questionId, ok: false, status: 'ERROR', message: getApiError(err).message })
@@ -236,7 +233,7 @@ export default function AdminQuestionImagesPage() {
     if (replaceInputRef.current) replaceInputRef.current.value = ''
   }
 
-  const editChanged = !!editImage && (!!editFile || editQuestionId.trim() !== editImage.questionId)
+  const editChanged = !!editImage && (!!editFile || (editQuestionId.trim().length > 0 && editQuestionId.trim() !== editImage.questionId))
 
   return (
     <div>
@@ -275,7 +272,7 @@ export default function AdminQuestionImagesPage() {
                 <div>
                   <h2 className="font-display text-lg font-semibold">Upload question images</h2>
                   <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                    Choose one or more images with any file name. Enter a question ID for each image. The upload works even when the question does not exist yet.
+                    Choose one or more images with any file name. Enter a question ID now if you have it, or leave it empty and add the ID later with Edit. The upload works even when the question does not exist yet.
                   </p>
                 </div>
                 <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
@@ -318,11 +315,10 @@ export default function AdminQuestionImagesPage() {
                                   placeholder="Enter question ID"
                                   maxLength={120}
                                   aria-label={`Question ID for ${item.file.name}`}
-                                  className={cn(missing && 'border-danger')}
                                 />
                               </td>
                               <td>
-                                {missing ? <Badge tone="danger">Question ID needed</Badge> : <Badge tone="neutral">Ready</Badge>}
+                                {missing ? <Badge tone="warning">Pending without ID</Badge> : <Badge tone="neutral">Ready</Badge>}
                               </td>
                               <td>
                                 <button
@@ -342,10 +338,10 @@ export default function AdminQuestionImagesPage() {
                     </table>
                   </div>
                   {missingQuestionIds > 0 && (
-                    <Alert tone="warning">Enter a question ID for each selected image. {missingQuestionIds} image(s) still need a question ID.</Alert>
+                    <p className="text-xs text-muted">{missingQuestionIds} image(s) have no Question ID. They will upload as Pending. You can add the ID later with Edit.</p>
                   )}
                   <div className="flex flex-wrap gap-2">
-                    <Button loading={uploading} disabled={pending.length === 0 || missingQuestionIds > 0} onClick={uploadAll}>
+                    <Button loading={uploading} disabled={pending.length === 0} onClick={uploadAll}>
                       <Upload size={15} /> Upload {pending.length} image{pending.length === 1 ? '' : 's'}
                     </Button>
                     <Button variant="secondary" onClick={clearPending} disabled={uploading}>Clear list</Button>
@@ -444,7 +440,7 @@ export default function AdminQuestionImagesPage() {
                               <p className="mt-0.5 text-[0.65rem] text-muted">Uploaded {formatDateTime(image.createdAt)}</p>
                               {image.errorMessage && <p className="mt-0.5 text-[0.68rem] font-semibold text-danger">{image.errorMessage}</p>}
                             </td>
-                            <td className="whitespace-nowrap text-xs font-bold">{image.questionId}</td>
+                            <td className="whitespace-nowrap text-xs font-bold">{image.questionId || <span className="text-muted">Not set</span>}</td>
                             <td>
                               <StatusBadge status={image.associationStatus} />
                               {image.errorMessage && <p className="mt-1 max-w-[14rem] text-[0.68rem] text-danger">{image.errorMessage}</p>}
@@ -534,7 +530,7 @@ export default function AdminQuestionImagesPage() {
             <div className="flex justify-center rounded-xl border border-line bg-surface-2/40 p-3">
               <img src={editPreviewUrl || resolveAssetUrl(editImage.imageUrl)} alt={editImage.originalName || `Question ${editImage.questionId}`} className="max-h-48 max-w-full rounded-lg object-contain" />
             </div>
-            <Field label="Question ID" htmlFor="qi-edit-id" required hint="The image links to this question ID. Status becomes Linked if the question exists, else Pending.">
+            <Field label="Question ID" htmlFor="qi-edit-id" hint="The image links to this question ID. Status becomes Linked if the question exists, else Pending. Leave empty to keep the current ID.">
               <Input id="qi-edit-id" value={editQuestionId} onChange={(e) => { setEditQuestionId(e.target.value); setEditError('') }} maxLength={120} />
             </Field>
             <Field label="Replace image (optional)" htmlFor="qi-edit-file" hint="PNG, JPG, WEBP or GIF. Maximum 5 MB. Leave empty to change only the question ID.">

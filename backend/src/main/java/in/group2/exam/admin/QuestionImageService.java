@@ -65,10 +65,13 @@ public class QuestionImageService {
         }
     }
 
-    /** Question ID is entered manually by the admin. It is never derived from the file name. */
-    private static String requireQuestionId(String provided) {
+    /**
+     * Question ID is entered manually by the admin. It is never derived from the file name.
+     * It is optional at upload time: an image without an ID stays PENDING until the admin edits it.
+     */
+    private static String normalizeQuestionId(String provided) {
         String id = provided == null ? "" : provided.trim();
-        if (id.isEmpty()) throw ApiException.badRequest("QUESTION_ID_REQUIRED", "Enter a question ID for the image.");
+        if (id.isEmpty()) return "";
         if (id.length() > 120) throw ApiException.badRequest("QUESTION_ID_TOO_LONG", "Question ID must be 120 characters or less.");
         if (!id.matches("[A-Za-z0-9][A-Za-z0-9._-]*")) {
             throw ApiException.badRequest("INVALID_QUESTION_ID", "Question ID can use letters, numbers, dots, hyphens and underscores only.");
@@ -100,18 +103,19 @@ public class QuestionImageService {
     }
 
     private boolean questionExists(String questionId) {
+        if (questionId == null || questionId.isBlank()) return false;
         return !questionRepository.findBySourceRefIgnoreCaseAndDeletedAtIsNull(questionId).isEmpty();
     }
 
     @Transactional
     public QuestionImageView upload(UserPrincipal actor, String originalName, String contentType, byte[] bytes, String baseUrl, String questionId) {
         validateFile(contentType, bytes);
-        String resolvedQuestionId = requireQuestionId(questionId);
+        String resolvedQuestionId = normalizeQuestionId(questionId);
         String safeOriginal = safeName(originalName);
         String type = contentType.trim().toLowerCase(Locale.ROOT);
         UploadedFile stored = storageService.store(actor.getId(), "QUESTION_IMAGE", safeOriginal, type, bytes);
         Instant now = Instant.now();
-        boolean exists = questionExists(resolvedQuestionId);
+        boolean exists = !resolvedQuestionId.isEmpty() && questionExists(resolvedQuestionId);
         QuestionImage image = new QuestionImage();
         image.setQuestionId(resolvedQuestionId);
         image.setUploadedFileId(stored.getId());
@@ -149,7 +153,8 @@ public class QuestionImageService {
         UUID oldFileId = image.getUploadedFileId();
         boolean newFile = bytes != null && bytes.length > 0;
         if (newFile) validateFile(contentType, bytes);
-        String newQuestionId = questionId == null || questionId.isBlank() ? oldQuestionId : requireQuestionId(questionId);
+        String normalized = normalizeQuestionId(questionId);
+        String newQuestionId = normalized.isEmpty() ? oldQuestionId : normalized;
 
         if (newFile) {
             String safeOriginal = safeName(originalName);
